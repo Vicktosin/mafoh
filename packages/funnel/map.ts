@@ -1,0 +1,86 @@
+/** Business Map and opportunity rules (spec 5.2), ported from the prototype's PARTS and OPPS. Pure functions. */
+import { CHECKUP_QUESTIONS, type CheckupAnswers, GOALS, type GoalId } from "./content";
+import type { AgentKind } from "@mafoh/agents/catalogue";
+
+export const READY: [string, "mint" | "sun" | "lilac"][] = [["Ready now", "mint"], ["Soon", "sun"], ["Later", "lilac"]];
+
+export interface MapPart {
+  k: string;
+  ic: string;
+  w: number;
+  ready: 0 | 1 | 2;
+  note: string;
+  pct: number;
+}
+
+const VOLUME_N = [6, 20, 60, 120];
+export const volumeN = (a: CheckupAnswers) => VOLUME_N[a.volume ?? 1];
+export const bizType = (a: CheckupAnswers) => a.type ?? 7;
+const has = (a: CheckupAnswers, id: "time" | "channels", i: number) => (a[id] ?? []).includes(i);
+
+export function mapParts(a: CheckupAnswers): MapPart[] {
+  const t = (i: number) => has(a, "time", i);
+  const v = volumeN(a);
+  const P: Omit<MapPart, "pct">[] = [
+    { k: "Customers", ic: "Customers", w: 3 + (t(0) ? 4 : 0) + (v >= 60 ? 2 : 0), ready: has(a, "channels", 0) || has(a, "channels", 1) ? 0 : 1, note: `${CHECKUP_QUESTIONS[3].opts[a.volume ?? 1]} messages on a busy day` },
+    { k: "Marketing", ic: "Marketing", w: 2 + (t(1) ? 4 : 0), ready: 0, note: `You post: ${CHECKUP_QUESTIONS[6].opts[a.posts ?? 0].toLowerCase()}` },
+    { k: "Sales and prices", ic: "Sales", w: 2 + (t(2) ? 4 : 0) + (a.prices === 0 ? 2 : 0), ready: a.prices === 0 ? 1 : 0, note: `Prices shared ${["from memory", "from a written list", "from a catalogue", "from a spreadsheet"][a.prices ?? 0]}` },
+    { k: "Stock and operations", ic: "Stock", w: 1 + (t(3) ? 4 : 0), ready: 1, note: t(3) ? "Takes a lot of your time" : "Day-to-day running" },
+    { k: "Money", ic: "Money", w: 1 + (t(5) ? 4 : 0), ready: 2, note: t(5) ? "Bookkeeping takes a lot of your time" : "Records and payments" },
+  ];
+  if ((a.size ?? 0) > 0) P.push({ k: "People", ic: "People", w: 1 + (t(4) ? 3 : 0), ready: 1, note: `${CHECKUP_QUESTIONS[1].opts[a.size!]} people` });
+  const sum = P.reduce((s, p) => s + p.w, 0);
+  return P.map((p) => ({ ...p, pct: Math.round((p.w / sum) * 100) }));
+}
+
+const KEYWORDS: [RegExp, string][] = [
+  [/customer|message|repl|whatsapp|chat|complain|enquir|respond/, "Customers"],
+  [/post|market|instagram|follower|advert|social|promot|visib|new customer/, "Marketing"],
+  [/price|sell|sales|order|invoice|quote|buyer/, "Sales and prices"],
+  [/stock|supplier|deliver|inventor|dispatch|operation/, "Stock and operations"],
+  [/money|profit|debt|owe|record|account|bookkeep|cash|loss/, "Money"],
+  [/staff|worker|employee|team/, "People"],
+];
+
+export function problemText(a: CheckupAnswers, goal?: GoalId | null): string {
+  return (a.problem ?? "").trim() || GOALS.find((g) => g.id === goal)?.label || "Grow my business with AI";
+}
+
+/** Parts sorted with the matched part (from the problem text) first. */
+export function buildMap(a: CheckupAnswers, goal?: GoalId | null) {
+  const P = mapParts(a).sort((x, y) => y.pct - x.pct);
+  const q = problemText(a, goal).toLowerCase();
+  const hit = KEYWORDS.find(([re, k]) => re.test(q) && P.some((p) => p.k === k))?.[1];
+  const top = P.find((p) => p.k === hit) ?? P[0];
+  const parts = [top, ...P.filter((p) => p !== top)];
+  return { parts, top, matched: !!hit, problem: problemText(a, goal) };
+}
+
+export interface Opportunity {
+  id: AgentKind;
+  title: string;
+  s: number;
+  effort: "Low" | "Medium";
+  impact: "High" | "Medium" | "Low";
+}
+
+export function opportunities(a: CheckupAnswers): Opportunity[] {
+  const t = (i: number) => has(a, "time", i);
+  const v = volumeN(a), bt = bizType(a);
+  const o: Omit<Opportunity, "impact">[] = [
+    { id: "wa", title: "Answer routine customer questions with a reply assistant", s: (v >= 20 ? 3 : 2) + (t(0) ? 2 : 0) + (t(11) ? 1 : 0) + (has(a, "channels", 0) ? 1 : 0) + 0.5, effort: "Low" },
+    { id: "cs", title: "Make a week of posts in your own voice", s: ((a.posts ?? 0) <= 1 ? 3 : 1) + (t(1) ? 2 : 0) + (t(8) ? 2 : 0), effort: "Low" },
+    { id: "sb", title: "Quote prices and take orders from your own price list", s: (a.prices === 0 ? 3 : a.prices === 1 ? 2 : 1) + (t(2) ? 2 : 0), effort: "Medium" },
+    { id: "ops", title: "Never run out: watch stock and do the admin", s: 1 + (t(3) ? 3 : 0) + (t(10) ? 2 : 0) + (t(9) ? 1 : 0), effort: "Low" },
+    { id: "web", title: "Get a website that takes orders, built for you", s: (has(a, "channels", 4) ? 1 : 4) + (t(13) ? 2 : 0), effort: "Low" },
+    { id: "fin", title: "Know your profit and collect money owed", s: 2 + (t(5) ? 3 : 0) + (t(7) ? 3 : 0), effort: "Low" },
+    { id: "follow", title: "Bring back customers who stopped buying", s: 3 + (t(14) ? 3 : 0) + (t(8) ? 1 : 0), effort: "Low" },
+    { id: "book", title: "Fill your calendar and cut no-shows", s: ([3, 6].includes(bt) ? 5 : 1) + (t(6) ? 4 : 0), effort: "Low" },
+    { id: "staff", title: "Rosters and staff questions, handled", s: (a.size ?? 0) > 0 ? 2 + (t(4) ? 2 : 0) : 0.5, effort: "Medium" },
+    { id: "advisor", title: "Weekly advice from your own numbers", s: 2.5 + (t(15) ? 3 : 0), effort: "Low" },
+    { id: "comply", title: "Receipts, records and deadlines in order", s: 1.5 + (t(12) ? 3 : 0), effort: "Low" },
+  ];
+  return o
+    .sort((x, y) => y.s - x.s)
+    .map((x) => ({ ...x, impact: x.s >= 5 ? "High" : x.s >= 3 ? "Medium" : "Low" }));
+}

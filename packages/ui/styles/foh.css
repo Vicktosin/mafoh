@@ -1,0 +1,55 @@
+/* Foh the cat: animations per mood (spec 10.2), ported from the prototype */
+svg .fo{transform-box:view-box}
+.fo .fo-all{transform-origin:60px 114px;animation:foBreathe 3.4s ease-in-out infinite}
+@keyframes foBreathe{0%,100%{transform:none}50%{transform:scale(1.025,.985)}}
+.fo .fo-eyes{transform-origin:60px 51px;animation:foBlink 4.6s infinite}
+@keyframes foBlink{0%,91%,100%{transform:none}94%{transform:scaleY(.08)}97%{transform:none}}
+.fo .fo-tail{transform-origin:80px 100px;animation:foTail 2.8s ease-in-out infinite alternate}
+@keyframes foTail{from{transform:rotate(-8deg)}to{transform:rotate(9deg)}}
+.fo .fo-earR{transform-origin:82px 34px;animation:foEar 5.2s infinite}
+.fo .fo-earL{transform-origin:38px 34px;animation:foEar 6.4s 1.4s infinite}
+@keyframes foEar{0%,84%,100%{transform:none}87%{transform:rotate(-10deg)}90%{transform:rotate(4deg)}93%{transform:none}}
+.fo .fo-head{transform-origin:60px 80px}
+.fo-thinking .fo-head{animation:foTilt 3.6s ease-in-out infinite}
+@keyframes foTilt{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.fo-thinking .fo-dots circle{animation:foDot 1.8s ease-in-out infinite}
+.fo-thinking .fo-dots circle:nth-child(2){animation-delay:.3s}
+.fo-thinking .fo-dots circle:nth-child(3){animation-delay:.6s}
+@keyframes foDot{0%,100%{opacity:.35}50%{opacity:1}}
+.fo-thinking .fo-all{animation:foLean 4s ease-in-out infinite}
+@keyframes foLean{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(-2deg) scale(1.01,.99)}}
+.fo-cheering .fo-all{animation:foJump2 1s cubic-bezier(.3,0,.3,1) infinite}
+@keyframes foJump2{0%{transform:scale(1.06,.92)}25%{transform:translateY(-10px) scale(.95,1.06)}55%{transform:translateY(-12px) scale(1)}85%{transform:translateY(0) scale(1.06,.93)}100%{transform:scale(1.06,.92)}}
+.fo-cheering .fo-armL{transform-origin:44px 86px;animation:foArmL .5s ease-in-out infinite alternate}
+.fo-cheering .fo-armR{transform-origin:76px 86px;animation:foArmR .5s ease-in-out infinite alternate}
+@keyframes foArmL{from{transform:rotate(0)}to{transform:rotate(-12deg)}}
+@keyframes foArmR{from{transform:rotate(0)}to{transform:rotate(12deg)}}
+.fo-cheering .fo-spark{transform-origin:60px 40px;animation:foSpark 1.2s ease-in-out infinite}
+@keyframes foSpark{0%,100%{opacity:.4;transform:scale(.9)}50%{opacity:1;transform:scale(1.08)}}
+.fo-calm .fo-all{animation:foSway 3s ease-in-out infinite}
+@keyframes foSway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-1px)}}
+.fo-calm .fo-wave{transform-origin:80px 92px;animation:foWave 2.4s ease-in-out infinite}
+@keyframes foWave{0%,60%,100%{transform:none}70%{transform:rotate(-22deg)}80%{transform:rotate(6deg)}90%{transform:rotate(-16deg)}}
+.fo-reassuring .fo-all{animation:foHug 3s ease-in-out infinite}
+@keyframes foHug{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg) scale(1.02,.98)}}
+.fo-reassuring .fo-heart{transform-origin:60px 96px;animation:foBeat 1.4s ease-in-out infinite}
+@keyframes foBeat{0%,100%{transform:scale(1)}15%{transform:scale(1.14)}30%{transform:scale(1)}45%{transform:scale(1.08)}}
+.fo-reassuring .fo-hearts path{animation:foFloat 2.6s ease-in-out infinite}
+.fo-reassuring .fo-hearts path:nth-child(2){animation-delay:1.2s}
+@keyframes foFloat{0%{opacity:0;transform:translateY(8px) scale(.7)}30%{opacity:1}100%{opacity:0;transform:translateY(-12px) scale(1.1)}}
+.fo-proud .fo-all{animation:foPuff 3s ease-in-out infinite}
+@keyframes foPuff{0%,100%{transform:scale(1)}50%{transform:scale(1.04,.98)}}
+.fo-proud .fo-head{animation:foChin 3s ease-in-out infinite}
+@keyframes foChin{0%,100%{transform:rotate(-4deg) translateY(-1px)}50%{transform:rotate(4deg) translateY(-2px)}}
+.fo-proud .fo-medal{transform-origin:60px 80px;animation:foSwing 2.6s ease-in-out infinite}
+@keyframes foSwing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+.fo-proud .fo-spark{animation:foSpark 1.4s ease-in-out infinite;transform-origin:60px 30px}
+.fo-sleepy .fo-z{animation:foZ 2.6s ease-in-out infinite}
+@keyframes foZ{0%{opacity:0;transform:translateY(6px)}50%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+.fo-oops .fo-all{animation:foSob 1.4s ease-in-out infinite}
+@keyframes foSob{0%,100%{transform:none}50%{transform:scale(1.02,.97) translateY(1px)}}
+.fo-oops .fo-drop{animation:foDrop 1.6s ease-in infinite}
+.fo-oops .fo-drop.d2{animation-delay:.8s}
+@keyframes foDrop{0%{opacity:0;transform:translateY(-4px)}30%{opacity:1}100%{opacity:0;transform:translateY(16px)}}
+@media (prefers-reduced-motion:reduce){.fo *{animation:none!important}}
+.lowdata .fo *{animation:none!important}

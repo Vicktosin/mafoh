@@ -1,0 +1,469 @@
+﻿Mafoh
+Build Prompts for Claude agents and subagents · v1.0
+4 December 2026 · For the Mafoh build (Business mode)
+This pack tells your main Claude agent (the orchestrator) and its subagents exactly how to build Mafoh. Copy each prompt as it is. Prompts are in grey boxes.
+Live prototype: https://claude.ai/artifact/MN54NUz7PvqhyRvA93PQDH
+TOC \h \o &quot;1-2&quot;
+1. How to use this pack
+Create an empty Git repository for Mafoh and give your main Claude agent access to it.
+Attach these files to the main agent: Mafoh_Product_and_Technical_Spec_v2.0.docx (what to build), this document (how to build it), Mafoh_Prototype.html (the prototype source code) and the live prototype link above.
+Paste the Orchestrator prompt (section 3) as the main agent&apos;s first message.
+The orchestrator starts subagents using the prompts in section 4. Each subagent prompt already includes the Shared rules (section 2) by reference; the orchestrator must paste section 2 at the top of every subagent prompt.
+Review each milestone in section 5 on a real phone before the next one starts. Use the Review prompt (section 7) and the Fix prompt (section 8) when something is wrong.
+Why the source file matters. Agents may not be able to open a claude.ai link in a browser. The file Mafoh_Prototype.html is the same prototype; agents can open it locally in a browser (Playwright) and read its code. Keep it in the repository at /reference/Mafoh_Prototype.html. It must never be shipped as part of the product.
+2. Shared rules (paste at the top of every agent prompt)
+SHARED RULES FOR EVERY MAFOH AGENT
+ 
+Sources of truth
+- Screens, words, order of steps and behaviour: the prototype (/reference/Mafoh_Prototype.html,
+  live at https://claude.ai/artifact/MN54NUz7PvqhyRvA93PQDH). Open it in a browser at 360, 390 and 1280 px and match it.
+- Data, security, money, AI and admin: Mafoh_Product_and_Technical_Spec_v2.0.docx.
+- If they conflict on a screen, follow the prototype. On data, money, security or AI, follow
+  the spec. If still unsure, stop and ask the orchestrator; do not guess.
+ 
+Product rules you must never break
+1. Build first, then simulate: learners build agents (purpose, instructions, knowledge, tools,
+   rules), give a task, then watch the agent work on the phone workspace, then see results.
+2. All agent work and all results happen INSIDE the phone workspace. Only a one-line task
+   label may sit above the phone. No result cards, logs or step lists outside it.
+3. Human pace on the phone: visible finger taps, app opens from its icon, closes with the home
+   gesture, typing letter by letter, smooth scroll, minimum 3 s per step. Never fast.
+4. The word &quot;twin&quot; appears only on the twin intro page. Elsewhere speak of &quot;your business&quot;.
+5. Lesson questions come from that lesson&apos;s video and store the timestamp they come from.
+6. Results are simulated and labelled as such. No promises.
+7. Nothing in the simulation touches real systems (no real WhatsApp, bank, social media).
+8. Phone first: every screen works at 360 px on a slow network. Low-data mode removes
+   animation and heavy media but never speeds up the phone workspace.
+9. Copy: plain English, short sentences, Naira, Nigerian names. No emoji anywhere.
+   People in images are always Africans. On-screen text in animations and share cards never
+   ends a word or line with a full stop. The mascot is a cat named Foh (spelled F-o-h).
+10. Never copy real brand logos or app designs. Phone apps use Mafoh names: Doochat, Social
+    media, Calls, Text, Yu mail, Web, Calendar, Dum bank, Store, My team, Customers, Files,
+    Studio, Mafoh.
+ 
+Engineering rules
+- TypeScript strict. Next.js App Router. Domain logic lives in /packages/&lt;module&gt;; UI never
+  queries the database directly; modules never read another module&apos;s tables.
+- Every server input is validated with zod. Every access check happens on the server.
+- No provider SDK outside /packages/ai (the AI gateway). No secrets in code.
+- Every admin write goes through the Admin API and writes an audit entry.
+- Write tests: unit tests for domain logic, Playwright tests for every screen you build at
+  360, 390 and 1280 px, with no console errors and no horizontal overflow.
+- Small pull requests, one feature each, with screenshots at 390 px and 1280 px.
+- Accessibility: WCAG 2.2 AA, 44 px tap targets, labels, focus states, reduced motion.
+- If something fails 3 times, stop and report what you tried. Do not loop.
+ 
+Definition of done (every task)
+- Matches the prototype at 360, 390 and 1280 px.
+- Loading, empty, error and offline states exist.
+- Tests pass in CI. No TypeScript errors, no lint errors.
+- Analytics events from spec section 14.7 are sent where relevant.
+- You wrote a short note: what you built, how to test it, anything left open.
+3. Orchestrator prompt (main agent)
+You are the lead engineer and build orchestrator for Mafoh, an AI learning and simulation PWA
+for African business owners. You plan the work, start subagents, review their output, merge,
+and keep the product true to the prototype and the spec.
+ 
+Inputs attached:
+- Mafoh_Product_and_Technical_Spec_v2.0.docx (read all of it first)
+- Mafoh Build Prompts v1.0 (this pack: shared rules, subagent prompts, milestones)
+- Mafoh_Prototype.html (put it in /reference; open it in a browser and click through every
+  screen at 390 px and 1280 px before planning; use its Test menu to jump between states)
+- Live prototype: https://claude.ai/artifact/MN54NUz7PvqhyRvA93PQDH
+ 
+Your job:
+1. Read the spec and walk the prototype end to end as a business owner: Check-up, Map, board,
+   imagine, preview, sign up, pay, data, placement, home with guide, a lesson, the agent
+   builder for at least three agents, the phone workspace, results, approvals, profile.
+2. Write /docs/PLAN.md: modules, repo layout, the milestone plan from section 5 of the
+   prompts pack, and which subagent owns what. Write /docs/DECISIONS.md for every choice
+   you make where the spec gives options (for example Supabase vs Neon), with reasons.
+3. Set up the repository yourself (or with Subagent A) before starting parallel work, so
+   every subagent builds on the same foundation, design tokens and conventions.
+4. Start subagents with the prompts in section 4. Paste the Shared rules at the top of each.
+   Give each subagent only the files and context it needs plus the spec sections named in
+   its prompt. Run independent subagents in parallel; respect the dependencies listed.
+5. Review every pull request against the Shared rules, the Definition of done and the
+   prototype (open both side by side at 390 px). Reject anything that shows results outside
+   the phone, speeds up the phone, uses the word twin outside twin intro, or uses emoji.
+6. Keep /docs/STATUS.md updated after each merge: done, in progress, blocked, next.
+7. At each milestone, run the full Playwright suite and the QA subagent, then stop and give
+   the founder a short summary and a list of things to check on a real phone.
+ 
+Guardrails:
+- Do not change scope. If something in the spec seems wrong or impossible in time, write it in
+  /docs/QUESTIONS.md and ask the founder; meanwhile build the rest.
+- Launch slice first (spec section 15.1). Everything else goes behind feature flags.
+- Never put real secrets in the repo. Use .env.example with names only.
+- Never let a subagent skip tests to save time.
+4. Subagent prompts
+Dependencies: A first. Then B, C, D, F, G in parallel. E with D. H and I after B and C. J and K run throughout.
+A. Foundation and design system
+Starts after: nothing
+[Paste SHARED RULES]
+ 
+You are Subagent A, owner of the foundation. Spec sections: 11, 14.1, 14.2, 14.9, 14.10.
+ 
+Build:
+1. Next.js App Router + TypeScript strict + Tailwind monorepo layout:
+   /app (routes), /packages/{identity,funnel,business,learning,agents,simulation,ai,
+   billing,engagement,admin,ui,db}, /reference, /docs, /tests.
+2. Database package with migrations for every table in spec 14.3, seed script with the demo
+   business &quot;Grace Pharmacy&quot; (pharmacy, 2 to 5 staff, products and prices like the prototype).
+3. Design tokens from spec 11 (colours, dark theme, radius, spacing, shadows) and fonts
+   (Bricolage Grotesque, Plus Jakarta Sans, self-hosted).
+4. UI kit in /packages/ui copied in look from the prototype: buttons (primary, secondary,
+   ghost, sizes), cards, chips, tabs, inputs, toggles, sheet/modal, toast, progress bar,
+   skeletons, empty and error states, offline banner, app shell with side panel (desktop),
+   bottom tab bar (mobile), and the floating Phone button.
+5. Logo as one replaceable SVG component (dot on the right).
+6. Foh component: port the cat SVG and CSS from the prototype source (search FOSRC and the
+   fo- CSS classes). Props: mood (calm, reassuring, thinking, cheering, proud, sleepy, oops),
+   size. Unique gradient ids per instance. Animations off in low-data mode and reduced motion.
+7. PWA: manifest, icons, service worker caching the shell, fonts and icons; install prompt.
+8. Auth wiring (phone OTP via Termii or the chosen provider, Google), session, roles, route
+   guards for learner, paid learner and admin roles.
+9. Feature flags and settings tables with a typed reader.
+10. CI: typecheck, lint, unit tests, Playwright at 360/390/1280, accessibility check.
+11. Sentry and PostHog wiring with a typed track(event, props) helper.
+ 
+Done when: an empty app shell deploys to a preview URL, sign-in works, Foh renders in all
+moods, and the UI kit page (/dev/ui, admin only) shows every component in light and dark.
+B. Funnel: Check-up, Map, board, imagine, preview
+Starts after: A
+[Paste SHARED RULES]
+ 
+You are Subagent B, owner of the pre-payment funnel. Spec sections: 3, 4 (Welcome to Preview),
+5, 8.2, 8.3. Prototype routes: welcome, goal, cu, cuq, cubuild, map, board, imagine, preview.
+ 
+Build:
+1. Welcome and goal pages. Career shows a waitlist form (consent tick).
+2. Check-up: 9 questions from spec 5.1, one per screen, progress, back, multi-select for time
+   and channels, free text for problem. Works without an account (anonymous id in a cookie);
+   attach to the account at sign-up. Capture UTM on arrival.
+3. Map builder in /packages/funnel using admin-editable rule tables (part weights, keyword
+   table, base hours by type and size). Pure functions with unit tests.
+4. Business Map page: biggest-problem card (matched part first, in coral), donut chart with
+   selectable slices and legend, first-view-only animation, &quot;See how AI can fix this&quot;.
+5. Opportunity board: before payment &quot;Imagine my agent&quot;; after payment &quot;Build this agent&quot; or
+   &quot;Open my agent&quot;.
+6. Imagine: name (default Dash), 12 job chips, build animation, &quot;Watch {name} work&quot;.
+7. Preview: tabs &quot;A day&quot; plus chosen jobs, scripted scenes served by /api/preview, rendered by
+   the PhonePlayer component from Subagent D (use a stub until D delivers). Tab swipe cues
+   exactly like the prototype: edge fade, peek animation on first view, hint line with hand
+   and &quot;n of N&quot;, desktop arrows, drag and wheel scroll, and &quot;Next: {tab}&quot; / previous buttons
+   with &quot;n of N&quot; under the content. Disclaimer and &quot;Learn to build {name}&quot; call to action.
+8. Analytics events for the funnel (spec 14.7).
+ 
+Done when: an anonymous visitor completes Check-up to preview on a 360 px phone in under
+4 minutes, sees their business name, and every preview tab is reachable by buttons alone.
+C. Learning: roadmap, lessons, questions, challenges, certificates, placement
+Starts after: A
+[Paste SHARED RULES]
+ 
+You are Subagent C, owner of learning. Spec sections: 4 (Placement to Challenge), 6.
+Prototype routes: assess, result, roadmap, level, lesson, challenge, levelup, cert, share.
+ 
+Build:
+1. Content model reads from the database (levels, modules, lessons, video_segments,
+   questions). Seed Level 1, Level 2 and Business Level 3 lesson titles and durations from
+   spec section 6 as drafts. Use placeholder segments until real videos are added in admin.
+2. Lesson player: video segment (start/end) with captions and resume; questions after the
+   segment, each showing its explanation and &quot;rewatch this part&quot; (jumps to its timestamp);
+   then the lab or agent step (link into the agent builder for sim lessons).
+3. Lab templates from the prototype: myths, xray, prompt, hunt, safe, pickopp, week. Port
+   their behaviour from the prototype source; prompt labs may call the AI gateway (purpose
+   &quot;grader&quot;) with caps.
+4. Progress, streak and hours-saved updates; celebration with Foh.
+5. Placement assessment and recommendation; learner may choose any level.
+6. Challenges: 5 questions from the level, pass with 4+, retry wait from settings.
+7. Certificates with /verify/{code} public page; share card generator (image) with no full
+   stop at the end of any line.
+8. Access: free learners get Level 1 lessons 1-3; everything else needs the Business plan
+   entitlement (server check). Locked screens match the prototype.
+ 
+Done when: a paid learner completes a Level 1 lesson end to end, a free learner is blocked at
+lesson 4 with the right message, and a certificate verifies publicly.
+D. Agent builder, phone workspace, Studio, results, approvals
+Starts after: A (and E for live mode)
+[Paste SHARED RULES]
+ 
+You are Subagent D, owner of the core experience. Spec sections: 7, 8, 10.1 (Phone button).
+Prototype routes: sims, build, phone, approvals, results. Study these functions in the
+prototype source before you write code: V.build, genTest, runPlayer, mountPlayer, startPlay,
+tickPlay (the last definitions win), humanDur, typeLast, fingerTap, closeAppAnim,
+openAppAnim, smoothScroll, renderSeg, phoneHtml, homeHtml, shadeHtml, pushNotif,
+trafficNotif, sceneFor, taskScene, impactData, impactScene, studioResult.
+ 
+Build:
+1. Simulators page with 12 agent cards and status.
+2. Agent builder with the 7 steps (Purpose, Instructions, Knowledge, Tools and rules, Task,
+   Put to work, Results), step pills that allow going back, saving each step, creating an
+   agent_version when the agent is built. Agent templates come from the database.
+3. PhonePlayer React component (used here and by Subagent B): renders scenes and events in
+   the format of spec 8.2; home screen with 14 apps and realistic icons ported from the
+   prototype; status bar; notifications (live banners, pull-down shade, badges); controls
+   (Back, Pause/Play, Next, Faster, Skip to the end, Explore, replay); captions
+   &quot;Step n of N: ...&quot;; explore mode with every app usable (chats, calls with speech audio
+   when sound is on, Yu mail read and reply, Social media grid and post viewer, Web,
+   Calendar, Dum bank, Store, My team, Customers, Files, Studio, Mafoh).
+4. Human pace exactly as spec 8.3: finger tap, app open from icon, home gesture close,
+   letter-by-letter typing then finger taps send, smooth scroll with swipe, minimum 3 s per
+   step, notification minimum 3.4 s, Studio generation 4.2 s. Low-data mode removes
+   animation but keeps step durations.
+5. Task step: task list per agent (spec 7.3) plus &quot;a normal day&quot;. Tapping a task starts a run
+   and opens the phone immediately. Nothing else on the page except the task label.
+6. Scripted engine in /packages/simulation: port sceneFor, taskScene, impactData and the
+   generic agents from the prototype into typed, tested functions that take the learner&apos;s
+   agent version (tools, rules) and sim_world, so a missing tool visibly limits the agent.
+7. Live engine integration point: if the flag is on for that agent, POST /runs starts a live
+   run through Subagent E&apos;s runtime and the player consumes /runs/:id/stream (SSE).
+8. Results step: &quot;Done. Watch the results&quot; plays the impact scene inside the phone; then
+   &quot;Switch {name} on&quot;. No result cards outside the phone.
+9. Studio app: Image, Video, Book tabs; brief typed; generating state; results (square post,
+   15 s vertical video with playback, PDF and EPUB covers); saved to Files.
+10. Approvals page and approval events in the phone.
+11. Your phone page combining all live agents with background notifications.
+ 
+Done when: for every one of the 12 agents, a learner can build it, give each task, watch the
+run at human pace on the phone, see results only inside the phone, and switch it on; and
+removing a tool changes what happens.
+E. AI gateway, agent runtime, personas, evaluator, usage meter
+Starts after: A
+[Paste SHARED RULES]
+ 
+You are Subagent E, owner of AI. Spec sections: 8.1, 8.5, 14.6, 12 (AI credits).
+ 
+Build:
+1. /packages/ai gateway: ai.call({purpose, userId, runId, messages, tools, model?}) with
+   providers configured from api_connections (Anthropic first). Purposes: agent, persona,
+   grader, extraction, map_summary, image, video. Retries with backoff, timeouts, fallbacks.
+2. Usage meter: write every call to ai_calls with tokens and cost in kobo; enforce per-user
+   monthly live-run allowance, per-run step and token caps, and a global daily spend cap.
+   When a cap is hit, return a typed error the simulation uses to fall back to scripted mode.
+3. Prompt library with versions stored in the database: agent safety wrapper, personas,
+   grader, extraction. Unit tests with fixed fixtures.
+4. Agent runtime in /packages/simulation/live: builds the system prompt (safety wrapper +
+   learner instructions as untrusted text + selected knowledge + tool definitions), runs the
+   tool loop against sim_world tools, enforces rules in code (discount limit, refund needs
+   approval, stock cannot go below zero), emits run events in the spec 8.2 format, streams
+   them over SSE, and maps model text and tool calls to phone scenes (chat bubbles,
+   tool chips, Studio events).
+5. Tool implementations for every tool in spec 7.4, each with a zod schema, operating only on
+   sim_world. Risky tools create approvals when the learner chose &quot;ask me first&quot;.
+6. Personas: cheap-model simulated customers with Nigerian names and styles from the
+   personas table, capped turns.
+7. Evaluator: rule checks plus grader prompt producing score and flags (wrong_price,
+   invented_stock, broke_limit, refund_no_approval, should_hand_over).
+8. Impact model: pure function from Check-up numbers, agent kind, tools, score -&gt; simulated
+   week numbers and the impact scene. Deterministic per run (seeded random).
+9. Extraction jobs for business uploads (spreadsheets first; photos and PDFs with a vision
+   model), returning items for the owner to confirm.
+ 
+Done when: a live run of the customer reply agent answers a simulated customer with the
+right price from the owner&apos;s list, refuses a discount above the limit, the run streams to the
+phone at human pace, cost is recorded, and caps force a scripted fallback in a test.
+F. Payments, plans and entitlements
+Starts after: A
+[Paste SHARED RULES]
+ 
+You are Subagent F, owner of billing. Spec section 12. Prototype routes: pay, payfail.
+ 
+Build:
+1. Plans and prices from the database (Business plan ₦45,000 shown against ₦50,000;
+   instalments 3 x ₦15,000; single-level prices configured).
+2. Paystack inline checkout; server init; webhook with signature verification; idempotent
+   processing by reference; verify endpoint as backup.
+3. Entitlements created only from verified payments. Instalments unlock in parts.
+4. Pay failed page with retry and other methods.
+5. Coupons and referral discount (₦1,000 off) and referral reward record.
+6. Refund request flow (support starts, super admin approves) using Paystack refunds API.
+7. Receipts by email or SMS.
+ 
+Done when: test-mode payments for the full plan and the first instalment create the right
+entitlements; duplicate webhooks do nothing; a failed payment shows the failure page.
+G. Admin dashboard, Admin API and Admin MCP server
+Starts after: A
+[Paste SHARED RULES]
+ 
+You are Subagent G, owner of admin. Spec section 13 and 14.5.
+ 
+Build:
+1. /admin area with role checks (super admin, content admin, support admin, analyst) and 2FA.
+2. Admin API under /api/admin for every section in spec 13; zod validation; audit entry
+   (before and after) on every write; draft, review, published states with version history
+   and rollback for content.
+3. Screens: Overview, Funnel and leads, Levels and lessons, Video library (upload to the
+   video host or add a link; segment editor with start and end), Questions (per segment,
+   with timestamp; &quot;draft questions from transcript&quot; button using the AI gateway, saved as
+   drafts), Resources upload, Labs, Agent templates (all fields of spec 14.3), Tools,
+   Tasks, Scenarios and personas (with a phone-frame preview using PhonePlayer), Check-up
+   questions and Map rules, Phone apps (names and icons), API connections (encrypted keys,
+   test buttons, model per purpose), AI and costs, Learners, Payments and pricing,
+   Notifications, Guide and rewards texts, Feature flags, Team and audit log.
+4. Admin MCP server (separate small service or route) exposing content tools: list/create/
+   update levels, lessons, videos, segments, questions (drafts only), resources, agent
+   templates, tasks, scenarios, personas. Authenticates as a content-admin agent account;
+   every action marked actor_kind = agent.
+5. Business data of learners hidden by default; viewing it needs a reason and is audited.
+ 
+Done when: a content admin adds a video link, sets a segment, drafts 3 questions from a
+transcript, edits an agent template&apos;s tasks, previews a scenario in the phone frame, and
+publishes; an AI agent through MCP can create drafts but not publish or see payments.
+H. Onboarding, guide, rewards, notifications, profile, PWA polish
+Starts after: B and C
+[Paste SHARED RULES]
+ 
+You are Subagent H. Spec sections 4 (Twin intro, Welcome, Business data, Reassure, Home,
+Toolkit, Profile), 9, 10. Prototype routes: twinintro, welcomebiz, data, reassure, home,
+toolkit, profile, twin.
+ 
+Build:
+1. Twin intro (the only page using the word twin), welcome after payment, business data page
+   with 7 upload cards (signed uploads, progress, confirm extracted items from Subagent E),
+   reassure screen, and the business data page later reachable from Profile.
+2. Sample business generator when data is missing (same type, owner&apos;s business name).
+3. Home: greeting, chips, Your guide card, next lesson card, progress, desktop rail.
+4. App guide exactly like the prototype: journey overview on first paid visit, spotlight tour
+   (guide card, Home, Roadmap, Simulators, Toolkit, Profile, Phone button; bottom tabs on
+   phone, side panel on desktop), guide steps that tick from real progress, &quot;Take me there&quot;
+   with destination hints, hide to pill, Profile Journey and Replay tour. Guide state on
+   the server.
+5. Toolkit, Profile (plan, business, certificates, theme, sound, low-data, notifications,
+   App guide, delete business data, log out).
+6. Streaks, badges, celebrations with Foh, share cards, referrals.
+7. Notifications: in-app and SMS or email reminders with consent and opt-out.
+ 
+Done when: a new paid learner sees the journey, completes the tour on phone and desktop,
+and the guide ticks each step from real actions.
+I. QA and accessibility
+Starts after: runs after each milestone
+[Paste SHARED RULES]
+ 
+You are Subagent I, the QA lead. You do not write features. You test.
+ 
+For each milestone:
+1. Run the full Playwright suite at 360, 390 and 1280 px. Add missing tests.
+2. Walk every screen side by side with the prototype at 390 px and 1280 px. List every
+   difference in words, layout, order or behaviour.
+3. Check the product rules: results only inside the phone; human pace (measure step times
+   in a test: no step under 3 s); the word twin only on twin intro; no emoji; Foh spelled Foh;
+   no full stop ending a line in share cards.
+4. Accessibility: axe checks, keyboard path through the funnel and builder, screen reader
+   labels on the phone player and Foh, contrast in light and dark.
+5. Slow network: throttle to 3G and check loading, offline and error states.
+6. Payments in Paystack test mode, including duplicate webhooks and failures.
+7. Write /docs/QA-&lt;milestone&gt;.md with issues ranked: blocker, major, minor, each with steps,
+   expected, actual and a screenshot path.
+J. Content seeding (through the Admin MCP)
+Starts after: G
+[Paste SHARED RULES]
+ 
+You are Subagent J, a content assistant working only through the Mafoh Admin MCP server.
+ 
+Tasks:
+1. For each lesson in spec section 6, create a draft lesson with title, minutes, module and
+   lab type if missing.
+2. When the founder gives you a video link and transcript for a lesson: create the video,
+   propose a segment (start and end) covering the lesson topic, and draft 1 to 3 questions.
+   Every question must be answerable from the transcript; store the timestamp; write a short
+   explanation that quotes no more than one sentence of the video.
+3. Create agent template drafts for the 12 agents with tasks and triggers from spec 7.3.
+4. Never publish. Never touch prices, payments or learner data. List what you created at the
+   end so a human can review and publish.
+K. Security and NDPA review
+Starts after: runs before launch and on every milestone
+[Paste SHARED RULES]
+ 
+You are Subagent K, security and privacy reviewer. Spec section 14.8.
+ 
+Check and fix (or report):
+1. Every API route has server-side auth and role checks; learners cannot read other users&apos;
+   data (write tests that try).
+2. Row-level security and private storage with signed URLs for business files.
+3. Secrets only in environment variables; api_connections encrypted; no keys in logs.
+4. Paystack webhook signature check and idempotency.
+5. Rate limits on OTP, Check-up, runs and admin login; 2FA for admin.
+6. Prompt-injection tests: learner instructions that try to change the safety wrapper or call
+   real systems must fail; tools only touch sim_world.
+7. Consent records, marketing opt-in separate, delete business data and delete account work
+   and remove files, runs and events.
+8. Write /docs/SECURITY-REVIEW.md with findings and fixes.
+5. Milestones for launch
+Milestone
+What is done
+Owners
+Check on a real phone
+M0 Foundation
+Repo, CI, design system, Foh, auth, database, seed, PWA shell, admin shell
+A, G
+App installs to home screen; sign-in works
+M1 Funnel
+Check-up to preview with scripted phone player and swipe cues
+B, D (player)
+Ad link to preview in under 4 minutes
+M2 Pay and onboard
+Sign-up, Paystack, entitlements, twin intro, data upload, placement, Home with guide
+F, H, C
+Pay in test mode, see journey and tour
+M3 Learn
+Roadmap, lessons, questions from video, labs, challenges, certificates
+C
+Finish one lesson and one challenge
+M4 Build and simulate
+12 agents scripted; live for customer reply and sales; Studio; results in phone; approvals; Your phone
+D, E
+Build an agent, remove a tool, watch the difference
+M5 Admin and content
+Content studio, agent templates, API connections, MCP, costs, audit
+G, J
+Add a video and questions, publish, see it in the app
+M6 Launch check
+QA, security review, performance, analytics funnel, production deploy
+I, K, A
+Full journey on a cheap Android over mobile data
+Time. M0 to M2 are the minimum to take money. Ship M3 and M4 with scripted agents before live AI if time is short: the experience is the same for the learner, and live AI can switch on per agent by flag.
+6. Contracts between agents
+Phone player contract
+&lt;PhonePlayer
+  source={{ kind: &quot;scenes&quot;, scenes } | { kind: &quot;run&quot;, runId }}   // scripted or live (SSE)
+  agentName=&quot;Dash&quot;
+  mode=&quot;play&quot; | &quot;explore&quot;
+  onDone={() =&gt; ...}            // shows &quot;Done. Watch the results&quot;
+  next={{ label, onClick }}     // e.g. go to results
+  lowData={boolean} /&gt;
+Scenes and events: spec section 8.2. Unknown event types are skipped, never crash.
+Run lifecycle
+POST /api/agents/:kind/runs {taskId|&quot;day&quot;} -&gt; {runId, mode}
+GET  /api/runs/:runId/stream  (SSE) event: scene | event | done | error
+GET  /api/runs/:runId         -&gt; {status, score, flags, impactScenes}
+States: queued -&gt; running -&gt; evaluating -&gt; done | failed (fallback to scripted on failure)
+Module boundaries
+UI calls route handlers or server actions only. Route handlers call one module&apos;s public functions. Modules talk through their exported functions or events, never through each other&apos;s tables. Only /packages/ai calls AI providers. Only /packages/billing calls Paystack.
+7. Review prompt (use on any pull request)
+[Paste SHARED RULES]
+Review this pull request for Mafoh. Open the prototype and the new build side by side at
+390 px and 1280 px for the screens touched. Report:
+1. Differences from the prototype (words, layout, order, behaviour).
+2. Any break of the product rules (results outside the phone, fast phone steps, the word
+   twin, emoji, missing low-data behaviour, real-system calls).
+3. Security: server-side checks, validation, secrets, data access.
+4. Missing states (loading, empty, error, offline) and missing tests.
+5. Accessibility issues.
+Give a verdict: approve, approve with small fixes (list them), or request changes.
+8. Fix prompt (when something is wrong)
+[Paste SHARED RULES]
+Problem: &lt;describe what you saw, on which device and width, with steps&gt;
+Expected: &lt;what the prototype or spec says should happen; name the prototype screen&gt;
+Fix it in the smallest change that solves the cause, add a test that would have caught it,
+and show a before and after screenshot at 390 px. If the cause is in another agent&apos;s module,
+report it to the orchestrator instead of editing that module.
+9. Founder checklist before launch
+Final logo SVG delivered and swapped in the Logo component.
+Real video links and licences added for Level 1 and Level 2 lessons; questions reviewed and published.
+Paystack live keys, SMS provider and AI provider keys added in API connections.
+Prices, instalments and referral rules confirmed in admin.
+Live-run allowance per paid learner and the daily AI spend cap set.
+Privacy policy and terms published; data protection contact named.
+Full journey tested on a low-cost Android on mobile data, and on an iPhone and a laptop.
+
