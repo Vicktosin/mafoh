@@ -39,6 +39,30 @@ export async function touchStreak(userId: string, minutesSaved = 0) {
   await db.update(schema.streaks).set({ days, lastDay: today(), minutesSaved: s.minutesSaved + minutesSaved }).where(eq(schema.streaks.userId, userId));
 }
 
+export async function recordReferral(referrerId: string, referredId: string) {
+  if (referrerId === referredId) return;
+  const db = await getDb();
+  await db.insert(schema.referrals).values({ referrerId, referredId }).onConflictDoNothing();
+}
+
+/** The referral this user signed up with, if its discount is still unused. */
+export async function unusedReferral(userId: string) {
+  const db = await getDb();
+  const [r] = await db.select().from(schema.referrals).where(eq(schema.referrals.referredId, userId));
+  return r && r.status === "signed_up" ? r : null;
+}
+
+export async function markReferralPaid(userId: string) {
+  const db = await getDb();
+  await db.update(schema.referrals).set({ status: "paid" }).where(eq(schema.referrals.referredId, userId));
+}
+
+export async function referralStats(userId: string) {
+  const db = await getDb();
+  const rows = await db.select().from(schema.referrals).where(eq(schema.referrals.referrerId, userId));
+  return { invited: rows.length, paid: rows.filter((r) => r.status === "paid").length };
+}
+
 export async function addToolkit(userId: string, kind: string, title: string, body: object = {}) {
   const db = await getDb();
   const cur = await db.select().from(schema.toolkitItems).where(eq(schema.toolkitItems.userId, userId));

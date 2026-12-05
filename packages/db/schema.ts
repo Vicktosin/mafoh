@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   name: text("name"),
   role: text("role").notNull().default("learner"), // learner | super_admin | content_admin | support_admin | analyst | content_agent
   mode: text("mode").notNull().default("business"),
+  refCode: text("ref_code").unique().$defaultFn(() => Math.random().toString(36).slice(2, 8)),
   goal: text("goal"),
   locale: text("locale").notNull().default("en-NG"),
   prefs: jsonb("prefs").$type<{ theme?: "light" | "dark"; lowdata?: boolean; sound?: boolean; notif?: boolean }>().notNull().default({}),
@@ -445,6 +446,15 @@ export const streaks = pgTable("streaks", {
   days: integer("days").notNull().default(1),
   lastDay: text("last_day").notNull(),
   minutesSaved: integer("minutes_saved").notNull().default(0),
+});
+
+/** Referrals (spec 10.3): the invited owner gets ₦1,000 off; the inviter gets free simulator runs. */
+export const referrals = pgTable("referrals", {
+  id: id(),
+  referrerId: text("referrer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  referredId: text("referred_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("signed_up"), // signed_up | paid
+  createdAt: created(),
 });
 
 export const toolkitItems = pgTable("toolkit_items", {

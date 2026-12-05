@@ -8,6 +8,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@mafoh/db/client";
+import { getSetting } from "@mafoh/admin/settings";
+import { markReferralPaid, unusedReferral } from "@mafoh/engagement/server";
 
 export type Product = "biz" | "biz_inst" | "L1" | "L2" | "BL3";
 /** Test payments only without a Paystack key AND outside production, unless staging opts in with ALLOW_TEST_PAYMENTS=1. */
@@ -26,6 +28,14 @@ export async function paidParts(userId: string, product: Product) {
   return db.select().from(schema.payments).where(and(eq(schema.payments.userId, userId), eq(schema.payments.product, product), eq(schema.payments.status, "success")));
 }
 
+/** ₦1,000 off (admin setting) on the first payment of an owner who signed up with an invite link. */
+export async function referralDiscountKobo(userId: string, amountKobo: number) {
+  const db = await getDb();
+  const paidBefore = await db.select({ id: schema.payments.id }).from(schema.payments).where(and(eq(schema.payments.userId, userId), eq(schema.payments.status, "success"))).limit(1);
+  if (paidBefore.length || !(await unusedReferral(userId))) return 0;
+  return Math.min(amountKobo, await getSetting<number>("referral.discount_kobo"));
+}
+
 export async function initPayment(userId: string, email: string | null, product: Product, callbackUrl: string) {
   if (!paymentsEnabled()) throw new Error("Payments are not set up");
   const price = await getPrice(product);
@@ -34,16 +44,17 @@ export async function initPayment(userId: string, email: string | null, product:
   if (product === "biz_inst" && done >= price.parts) throw new Error("All instalments are paid");
   const reference = `MFH-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`.toUpperCase();
   const db = await getDb();
-  await db.insert(schema.payments).values({ userId, reference, product, part: done + 1, amountKobo: price.amountKobo });
-  if (testMode()) return { reference, amountKobo: price.amountKobo, authorizationUrl: null as string | null, test: true };
+  const amountKobo = price.amountKobo - (await referralDiscountKobo(userId, price.amountKobo));
+  await db.insert(schema.payments).values({ userId, reference, product, part: done + 1, amountKobo });
+  if (testMode()) return { reference, amountKobo, authorizationUrl: null as string | null, test: true };
   const res = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ email: email ?? `${userId}@users.mafoh.app`, amount: price.amountKobo, reference, currency: "NGN", callback_url: callbackUrl, metadata: { userId, product, part: done + 1 }, channels: ["card", "bank", "ussd", "bank_transfer"] }),
+    body: JSON.stringify({ email: email ?? `${userId}@users.mafoh.app`, amount: amountKobo, reference, currency: "NGN", callback_url: callbackUrl, metadata: { userId, product, part: done + 1 }, channels: ["card", "bank", "ussd", "bank_transfer"] }),
   });
   const j = (await res.json()) as { status: boolean; data?: { authorization_url: string } };
   if (!j.status || !j.data) throw new Error("Paystack initialise failed");
-  return { reference, amountKobo: price.amountKobo, authorizationUrl: j.data.authorization_url, test: false };
+  return { reference, amountKobo, authorizationUrl: j.data.authorization_url, test: false };
 }
 
 /** Marks a payment successful and grants the entitlement. Safe to call more than once. */
@@ -57,6 +68,7 @@ async function grant(reference: string, raw: unknown) {
   // Business plan (full, or any paid instalment) unlocks the business entitlement. Unique source_payment makes this idempotent.
   const product = p.product === "biz_inst" ? "biz" : p.product;
   await db.insert(schema.entitlements).values({ userId: p.userId, product, sourcePayment: p.reference }).onConflictDoNothing();
+  await markReferralPaid(p.userId);
   return { ok: true as const, product: p.product, amountKobo: p.amountKobo, userId: p.userId };
 }
 

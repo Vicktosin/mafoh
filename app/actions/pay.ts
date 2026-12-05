@@ -2,13 +2,15 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getSession } from "@mafoh/identity/session";
-import { initPayment, verifyPayment, hasBusinessPlan, testMode, getPrice, paidParts, paymentOwner } from "@mafoh/billing/server";
+import { initPayment, verifyPayment, hasBusinessPlan, testMode, getPrice, paidParts, paymentOwner, referralDiscountKobo } from "@mafoh/billing/server";
 
 export async function payInfoAction() {
   const s = await getSession();
   const [full, inst] = await Promise.all([getPrice("biz"), getPrice("biz_inst")]);
   const instDone = s ? (await paidParts(s.uid, "biz_inst")).length : 0;
+  const discount = s ? await referralDiscountKobo(s.uid, full?.amountKobo ?? 4_500_000) : 0;
   return {
+    discount,
     loggedIn: !!s, paid: s ? await hasBusinessPlan(s.uid) : false, test: testMode(),
     full: full?.amountKobo ?? 4_500_000, list: full?.listKobo ?? 5_000_000, inst: inst?.amountKobo ?? 1_500_000, instParts: inst?.parts ?? 3, instDone,
   };

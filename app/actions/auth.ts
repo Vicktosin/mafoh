@@ -2,7 +2,9 @@
 import { z } from "zod";
 import { normalisePhone, sendOtp, verifyOtp, devOtpMode } from "@mafoh/identity/otp";
 import { createSession, clearSession, getAnonId, getSession } from "@mafoh/identity/session";
-import { createUser, findUserByPhone } from "@mafoh/identity/users";
+import { cookies } from "next/headers";
+import { createUser, findUserByPhone, findUserByRefCode } from "@mafoh/identity/users";
+import { recordReferral } from "@mafoh/engagement/server";
 import { attachCheckups } from "@mafoh/funnel/server";
 import { upsertBusiness } from "@mafoh/business/server";
 
@@ -41,6 +43,8 @@ export async function signupAction(raw: unknown): Promise<R> {
   if (d.bizName) await upsertBusiness(u.id, { name: d.bizName, type: d.answers?.type ?? null, size: d.answers?.size ?? null, channels: d.answers?.channels });
   const anon = await getAnonId();
   if (anon) await attachCheckups(anon, u.id);
+  const ref = (await cookies()).get("mafoh_ref")?.value;
+  if (ref) { const inviter = await findUserByRefCode(ref); if (inviter) await recordReferral(inviter.id, u.id); }
   await createSession({ uid: u.id, role: u.role });
   return { ok: true };
 }

@@ -10,6 +10,12 @@ export async function findUserByPhone(phone: string) {
   return u ?? null;
 }
 
+export async function findUserByRefCode(code: string) {
+  const db = await getDb();
+  const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.refCode, code));
+  return u ?? null;
+}
+
 export async function getUser(id: string) {
   const db = await getDb();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.id, id));

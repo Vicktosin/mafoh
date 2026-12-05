@@ -29,7 +29,8 @@ export default function Pay() {
       <Link className="btn btn-primary btn-block" href="/home">Go home</Link><div className="spacer" /></div>
   );
   const inst = plan === "inst";
-  const amount = (inst ? info.inst : info.full) / 100;
+  const base = inst ? info.inst : info.full;
+  const amount = (base - Math.min(base, info.discount)) / 100;
 
   const start = async () => {
     if (!info.loggedIn) { router.push("/signup"); return; }
@@ -65,6 +66,7 @@ export default function Pay() {
           <span className="soft">{inst ? (info.instDone ? `payment ${info.instDone + 1} of ${info.instParts}` : `today, then ${info.instParts - 1} more payments`) : "one payment"}</span>
         </div>
         <span className="chip mint" style={{ alignSelf: "flex-start" }}>{inst ? "Each payment unlocks the next part" : `Save ${naira((info.list - info.full) / 100)} on the full plan`}</span>
+        {info.discount > 0 && <span className="chip sun" style={{ alignSelf: "flex-start" }}>Invite discount: {naira(info.discount / 100)} off this payment</span>}
       </div>
       <div className="stack" style={{ gap: 10 }}>
         {PLAN_LINES.map((x) => <div key={x} className="row nowrap" style={{ alignItems: "flex-start", gap: 10 }}><Check /><span>{x}</span></div>)}
