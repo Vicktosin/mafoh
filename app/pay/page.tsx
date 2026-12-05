@@ -71,6 +71,7 @@ export default function Pay() {
       <div className="stack" style={{ gap: 10 }}>
         {PLAN_LINES.map((x) => <div key={x} className="row nowrap" style={{ alignItems: "flex-start", gap: 10 }}><Check /><span>{x}</span></div>)}
       </div>
+      <Link className="btn btn-ghost btn-sm" href="/curriculum" style={{ alignSelf: "flex-start" }}>See everything you will learn</Link>
       <p className="soft small">Pay with card, bank transfer or USSD through Paystack. You pay for the plan, not for time, so pausing never costs you.</p>
       <div className="err" role="alert">{err}</div>
       <div className="spacer" />

@@ -19,7 +19,13 @@ export type AnalyticsEvent =
   | ["payment_started", { plan: string }]
   | ["payment_succeeded", { plan: string; amount: number }]
   | ["payment_failed", { reason: string }]
-  | ["low_data_toggled", { on: boolean }];
+  | ["low_data_toggled", { on: boolean }]
+  | ["curriculum_viewed", Record<string, never>]
+  | ["curriculum_level_opened", { level: string }]
+  | ["curriculum_cta_clicked", { where?: string }]
+  | ["mission_started", { id: string }]
+  | ["mission_completed", { id: string; stars: number; tries: number }]
+  | ["celebration_shown", { tier: string; reason: string }];
 
 type PH = { capture: (e: string, p?: object) => void };
 

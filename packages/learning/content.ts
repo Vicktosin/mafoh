@@ -5,7 +5,7 @@
  */
 
 export { LEVELS, LEVEL_ORDER, HABITS, type LevelCode, type LabType, type LessonDef, type LevelDef, type Habit, type VideoBrief } from "./curriculum";
-import { LEVELS, type LevelCode } from "./curriculum";
+import type { LevelCode } from "./curriculum";
 
 /** Levels with lessons learners can take now (Level 4 is added when published). */
 export const LEVEL_ORDER_BIZ: LevelCode[] = ["L1", "L2", "BL3"];

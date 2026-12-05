@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Icon, Spot } from "@mafoh/ui";
+import { Spot } from "@mafoh/ui";
 import { Shell, Skeleton } from "@mafoh/ui/shell";
 import { learnerSummary } from "../lib/learner";
 import { Rail, PageHint, LevelSummary } from "../components/parts";

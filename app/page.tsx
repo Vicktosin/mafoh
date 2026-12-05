@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Foh, Icon, Logo } from "@mafoh/ui";
 import { ThemeButton } from "@mafoh/ui/prefs";
 import { RotatingWords, TrackLanding } from "./welcome-client";
+import { LEVELS, LEVEL_ORDER } from "@mafoh/learning/curriculum";
 
 export default function Welcome() {
   return (
@@ -28,6 +29,16 @@ export default function Welcome() {
           <Link className="btn btn-ghost btn-block" href="/login">I already have an account</Link>
         </div>
         <p className="soft small" style={{ textAlign: "center" }}>Works in your browser on any phone or laptop. Install it like an app.</p>
+        <section className="card stack" style={{ gap: 10 }} aria-labelledby="learn-h">
+          <h2 id="learn-h" style={{ fontSize: 22 }}>See what you will learn</h2>
+          {LEVEL_ORDER.map((k) => (
+            <Link key={k} href={`/curriculum#level-${LEVELS[k].n}`} className="row nowrap" style={{ textDecoration: "none", alignItems: "flex-start", gap: 10 }}>
+              <span className="gd-jn" aria-hidden="true">{LEVELS[k].n}</span>
+              <span className="stack" style={{ gap: 0 }}><strong>{LEVELS[k].name}</strong><span className="soft small">{LEVELS[k].draft ? "Coming soon, included in the Business plan" : `${LEVELS[k].lessons.length} lessons · ${LEVELS[k].practice.split(".")[0]}`}</span></span>
+            </Link>
+          ))}
+          <Link className="btn btn-secondary btn-block" href="/curriculum">See the full curriculum</Link>
+        </section>
       </div>
       <div className="split-visual" aria-hidden="true">
         <span className="motif" style={{ border: "2px solid var(--sun)", width: 180, height: 64, left: 40, top: 80, opacity: 0.5 }} />
