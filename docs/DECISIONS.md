@@ -74,6 +74,14 @@ Scripted and practice-model runs finish in well under a second, so `POST /api/ag
 records it and returns its timeline; the player plays it at human pace. When a real provider is added, live runs move
 to a background job (Inngest proposed, see QUESTIONS) with the same function, streaming over SSE.
 
+## D15. One migration until the first deploy
+Until a database is deployed anywhere, schema changes regenerate `packages/db/migrations/0000_init.sql`. From the
+first deploy on, only new additive migrations are allowed.
+
+## D16. Admin keys and secrets
+Only the AI provider key can be set in admin (stored AES-256-GCM encrypted with ENCRYPTION_KEY); Paystack and SMS
+keys stay in environment variables for now. Admin 2FA uses TOTP; the first super admin comes from ADMIN_PHONES.
+
 ## D6. Fonts through next/font/google
 Bricolage Grotesque and Plus Jakarta Sans are loaded with `next/font/google`, which self-hosts
 the files at build time (no request to Google from the browser), subsets and uses `swap`.

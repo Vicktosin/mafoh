@@ -27,7 +27,8 @@ const S = JSON.stringify;
 
 const agent = (over = {}) => ({ name: "Dash", goal: "Answer customer questions and take simple orders", instructions: "WHO YOU ARE\nYou are the WhatsApp assistant for Grace Pharmacy.\n\nWHAT TO DO\nAlways check the price list and stock before you quote. Give the exact price and the delivery fee.\n\nNEVER DO\nNever give more than 5% discount. Hand complaints and refunds to the owner.", tools: ["get_business_info", "get_price_list", "check_stock", "create_order", "give_discount", "issue_refund", "hand_to_owner"], maxDisc: 5, refundApproval: true, ...over });
 
-const phone = "80" + String(Date.now()).slice(-8);
+// Use a fresh database per run. SMOKE_PHONE must be listed in the server's ADMIN_PHONES for the admin checks.
+const phone = process.env.SMOKE_PHONE ?? "80" + String(Date.now()).slice(-8);
 const saved = await action("/checkup/building", "saveCheckupAction", { type: 0, size: 1, channels: [0, 1], volume: 1, time: [0, 2], prices: 0, posts: 0, ai: 1, problem: "Customers message me all day" });
 check("Check-up saves anonymously", !!saved?.id);
 check("send sign-up code", (await action("/signup", "sendCodeAction", phone, "signup"))?.ok === true);
@@ -64,6 +65,87 @@ check("two agents at once: one waits for the phone", waits[1] > 0, S(waits));
 
 check("reset the business to its start", (await api("/api/business/reset")).json?.ok === true);
 check("switch the agent on", (await api("/api/agents/wa/live", { on: true })).json?.ok === true);
+
+/* ---------- learner screens ---------- */
+const get = async (path) => { const res = await fetch(base + path, { headers: { cookie: cookieHeader() }, redirect: "manual" }); return { status: res.status, text: await res.text(), type: res.headers.get("content-type") ?? "" }; };
+for (const [path, must] of [["/home", "Your guide"], ["/roadmap", "Your roadmap"], ["/sims", "Your agents and simulators"], ["/phone", "Your phone"], ["/toolkit", "Your Toolkit"], ["/profile", "Profile and settings"], ["/data", "Bring in"], ["/approvals", "Needs your approval"], ["/reassure", "quick check"], ["/placement", "How often do you use AI tools"]]) {
+  const r = await get(path);
+  check(`${path} renders`, r.status === 200 && r.text.includes(must), `status ${r.status}`);
+}
+const home = await get("/home");
+check("the word twin never appears on Home", !/\btwin\b/i.test(home.text.replace(/<script[\s\S]*?<\/script>/g, "")));
+
+check("owner's own prices are saved", (await action("/data", "confirmPricesAction", [{ n: "Amala special", p: 4200, stock: 30 }, { n: "Ewedu soup", p: 1800, stock: 12 }]))?.ok === true);
+const mine = await api("/api/agents/wa/runs", { task: 0, agent: agent() });
+check("the agent now quotes the owner's own price", S(mine.json?.work).includes("₦4,200"));
+
+const place = await action("/placement", "placementAction", { 0: 1, 1: [0], 2: 0, 3: 1, 4: 1, 5: 1, 6: 0, 7: 0, task: 1 });
+check("placement recommends a level", ["L1", "L2", "BL3"].includes(place?.rec), S(place));
+check("learner chooses Level 1", (await action("/placement", "chooseLevelAction", "L1"))?.ok === true);
+
+const lvl = await get("/level/L1");
+const lessonIds = [...new Set([...lvl.text.matchAll(/\/lesson\/([0-9a-f-]{36})/g)].map((m) => m[1]))];
+check("Level 1 lists 12 lessons", lessonIds.length === 12, String(lessonIds.length));
+const lp = await get(`/lesson/${lessonIds[0]}`);
+const qid = lp.text.match(/\\?"id\\?":\\?"([0-9a-f-]{36})\\?",\\?"text\\?":\\?"What does today/)?.[1];
+check("lesson page carries its question from the video", !!qid && lp.text.includes("Licensed creator video plays here"));
+if (qid) {
+  const wrong = await action(`/lesson/${lessonIds[0]}`, "answerAction", lessonIds[0], qid, 0);
+  const right = await action(`/lesson/${lessonIds[0]}`, "answerAction", lessonIds[0], qid, 1);
+  check("wrong answer explains and points to the video moment", wrong?.correct === false && wrong?.tsS > 0, S(wrong));
+  check("right answer is accepted", right?.correct === true);
+}
+check("challenge stays closed until lessons are done", (await get("/challenge/L1")).text.includes("Finish the lessons first"));
+for (const id of lessonIds) await action(`/lesson/${id}`, "finishLessonAction", id, 15);
+const L1 = { "What does today's AI mostly do?": "Predicts likely answers from patterns it has learned", "When AI writes a sentence, it is mostly...": "Choosing the most likely next word, again and again", "What is missing from the prompt \"Write a post\"?": "Context and format", "Which is not safe to paste into a public AI tool?": "A customer's bank details", "What goes in your personal AI toolkit?": "Prompts and templates that worked for you", "An AI \"hallucination\" is when AI...": "Confidently states something false", "Why compare the same task on different AI tools?": "Quality, speed and cost differ", "Before sending an AI answer to a customer, you should...": "Check facts, prices and names", "The first answer is weak. What should you do?": "Give an example and ask again", "How do you get AI to answer using your own price list?": "Give it the price list", "Which type of AI turns a voice note into text?": "Voice AI", "AI made a flyer with a wrong price. Who is responsible?": "You" };
+const ch = await action("/challenge/L1", "challengeQuestionsAction", "L1");
+check("challenge opens with its questions, answers hidden", Array.isArray(ch?.questions) && ch.questions.length >= 4 && !S(ch).includes("\"answer\""), S(ch).slice(0, 120));
+const answers = (ch?.questions ?? []).map((q) => ({ id: q.id, a: q.options.find((o) => o.o === L1[q.text])?.k ?? 0 }));
+const res = await action("/challenge/L1", "submitChallengeAction", "L1", answers);
+check("challenge passed with a certificate", res?.pass === true && !!res?.verifyCode, S(res));
+const cert = await get("/cert/L1");
+check("certificate shows", cert.text.includes("Mafoh AI Basics"));
+const ver = await fetch(`${base}/verify/${res?.verifyCode}`).then((r) => r.text());
+check("certificate verifies publicly", ver.includes("Verified certificate") && ver.includes("Grace"));
+const img = await get("/api/share-card?what=L1");
+check("share card image is made", img.status === 200 && img.type.includes("image/png"));
+
+check("delete my business data", (await action("/profile", "deleteBusinessDataAction"))?.ok === true);
+check("after deleting, Your phone is empty", (await get("/phone")).text.includes("Build an agent and give it a task"));
+check("lessons and certificates stay after deleting business data", (await get("/cert/L1")).text.includes("Mafoh AI Basics"));
+
+/* ---------- admin (the test phone is listed in ADMIN_PHONES) ---------- */
+const { createHmac } = await import("node:crypto");
+const totp = (secret, t = Date.now()) => {
+  const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";
+  for (const ch of secret) bits += A.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor(t / 30000)));
+  const h = createHmac("sha1", key).update(ctr).digest(); const o = h[h.length - 1] & 15;
+  return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, "0");
+};
+check("admin pages need 2FA first", (await get("/admin")).status === 307 || (await get("/admin")).text.includes("/admin/2fa"));
+const two = await action("/admin/2fa", "start2faAction");
+check("2FA setup gives a secret", !!two?.secret, S(two));
+check("wrong 2FA code is refused", "error" in ((await action("/admin/2fa", "verify2faAction", "000000")) ?? {}));
+check("2FA code is accepted", (await action("/admin/2fa", "verify2faAction", totp(two.secret)))?.ok === true);
+check("admin overview renders", (await get("/admin")).text.includes("Check-ups started"));
+check("admin can change a run limit", (await action("/admin/settings", "setSettingAction", "run.max_steps", 30))?.ok === true);
+check("admin cannot set a wrong type", "error" in ((await action("/admin/settings", "setSettingAction", "run.max_steps", "lots")) ?? {}));
+check("audit log records the change", (await get("/admin/audit")).text.includes("setting:run.max_steps"));
+
+/* ---------- Admin MCP for the content agent ---------- */
+const mcp = async (body, token = process.env.ADMIN_MCP_TOKEN) => { const r = await fetch(`${base}/api/admin/mcp`, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
+check("MCP refuses without the token", (await mcp({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "")).status === 401);
+const tl = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+check("MCP lists content tools", (tl.json?.result?.tools ?? []).some((t) => t.name === "create_lesson_draft"));
+const made = await mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "create_lesson_draft", arguments: { level: "L1", title: "Using AI on WhatsApp", mins: 10, lab: "prompt" } } });
+const draft = JSON.parse(made.json?.result?.content?.[0]?.text ?? "{}");
+check("MCP agent creates a lesson draft", draft.status === "draft", made.json?.result?.content?.[0]?.text?.slice(0, 100));
+const pub = await mcp({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "update_lesson_draft", arguments: { lessonId: draft.id, status: "published" } } });
+check("MCP agent cannot publish", JSON.parse(pub.json?.result?.content?.[0]?.text ?? "{}").status === "draft");
+const leak = await mcp({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "search_learners", arguments: { q: "" } } });
+check("MCP agent cannot reach learners or payments", !!leak.json?.error);
 
 console.log(failed ? `\n${failed} check(s) failed` : "\nAll checks passed");
 process.exit(failed ? 1 : 0);

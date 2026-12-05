@@ -32,11 +32,38 @@ Updated: 4 December 2026
 - Production safety: test codes and test payments are refused in production unless a staging server opts in
   (`ALLOW_TEST_OTP`, `ALLOW_TEST_PAYMENTS`); `/dev` pages are not served in production.
 
-## In progress
-- M2: business data page, placement screens, app shell and Home with guide.
+- All launch screens built (5 December 2026):
+  - App shell (side panel, bottom tabs, rail, Phone button, install), Home with Your guide, journey overview,
+    spotlight tour (phone and desktop), "Take me there" hints, guide state on the server.
+  - Business data: 7 upload cards, spreadsheet and CSV reading with review and confirm, price list editor,
+    how you work; owner prices flow into every agent run.
+  - Reassure, placement with result and free level choice.
+  - Roadmap, level, lesson player (video segment with resume, questions from the video with timestamp,
+    explanation and "rewatch this part", practise, all 9 labs, simulate, celebration), challenge (5 questions,
+    pass with 4, retry wait), level-up, certificate, public /verify page, share card image, referrals with
+    first-payment discount.
+  - Simulators, Your phone (all agents, explore, background notifications), approvals, toolkit, profile (plan,
+    business, certificates, theme, sound, low-data, reminders, marketing consent, delete business data, close
+    account, journey and replay tour, log out).
+  - Admin: 2FA (TOTP), roles, audited Admin API; overview; levels and lessons with video segments, timestamped
+    questions, draft/review/published, history and rollback; agent templates (reach the builder); AI tiers, model
+    prices, encrypted API key, caps, run limits, prices, feature flags (enforced); learners with access fixes and
+    roles; audit log. Admin MCP server (/api/admin/mcp) for the content agent, drafts only.
+  - Offline: service worker for the shell, offline page and banner.
+- Phone queue: a run the learner starts by hand cuts short their own unwatched earlier run (founder: best experience).
+
+## Paused until the machine has free memory (founder, 5 December 2026)
+- `tests/smoke.mjs` extended to the full journey (learner screens, owner prices, placement, all Level 1 lessons,
+  challenge, certificate, verify, share image, delete data, admin 2FA, settings, audit, MCP limits). It needs a
+  production server, which runs out of memory while ffmpeg holds about 9.5 GB. Run it with a fresh PGLITE_DIR and
+  SMOKE_PHONE listed in ADMIN_PHONES (see the script header).
+- `packages/harness/service.test.ts` and `packages/db/db.test.ts` (PGlite inside the test runner).
+- Browser checks at 360, 390 and 1280 px (Playwright).
 
 ## Next
-- M3 learning screens, M4 agent builder and Your phone, M5 admin, CI and Playwright suite.
+- Run the paused tests; fix what they find.
+- CI pipeline, Sentry and PostHog wiring, Playwright suite.
+- Refund flow with Paystack live keys; Google sign-in once a client id exists.
 
 ## Blocked or at risk
 - Local machine memory: another program (ffmpeg, about 9.5 GB) leaves almost no memory free, so PGlite tests and the
