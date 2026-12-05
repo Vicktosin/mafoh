@@ -95,11 +95,12 @@ export function fmtStat(st: Stat): string {
 }
 
 /** The two results scenes: a week of notifications on the lock screen, then the Mafoh dashboard. */
-export function impactScene(kinds: AgentKind[], agents: AgentConfig[], w: World, seed = 0): Scene[] {
+/** `qualities` (0..1 per agent) comes from the run score (scope correction item 6); otherwise from the scripted scenes. */
+export function impactScene(kinds: AgentKind[], agents: AgentConfig[], w: World, seed = 0, qualities?: number[]): Scene[] {
   const notifs: ImpactNotif[] = [], stats: Stat[] = [], charts: number[][] = [];
   kinds.forEach((k, i) => {
     const a = agents[i];
-    const q = sceneFails(sceneFor(k, a, w)).q;
+    const q = qualities?.[i] != null ? Math.max(0.15, Math.min(1, qualities[i])) : sceneFails(sceneFor(k, a, w)).q;
     const d = impactData(k, a, q, w, seed + i * 101);
     notifs.push(...d.notifs);
     stats.push(...d.stats.slice(0, kinds.length > 2 ? 2 : 4));
@@ -116,10 +117,10 @@ export function impactScene(kinds: AgentKind[], agents: AgentConfig[], w: World,
 }
 
 /** Results playback: impact scenes play; the agents' work scenes stay explorable. */
-export function impactPlayScene(kinds: AgentKind[], agents: AgentConfig[], w: World, seed = 0): SceneList {
-  const imp = impactScene(kinds, agents, w, seed);
-  const work: Scene[] = [];
-  kinds.forEach((k, i) => work.push(...sceneFor(k, agents[i], w)));
+export function impactPlayScene(kinds: AgentKind[], agents: AgentConfig[], w: World, seed = 0, opts: { qualities?: number[]; work?: Scene[] } = {}): SceneList {
+  const imp = impactScene(kinds, agents, w, seed, opts.qualities);
+  const work: Scene[] = opts.work ? [...opts.work] : [];
+  if (!opts.work) kinds.forEach((k, i) => work.push(...sceneFor(k, agents[i], w)));
   const sc: SceneList = [...imp, ...work];
   sc.playN = imp.length;
   return sc;

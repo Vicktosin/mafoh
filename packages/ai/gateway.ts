@@ -45,6 +45,8 @@ export interface CallInput {
   runId?: string | null;
   agentKind?: string | null;
   stepSeq?: number | null;
+  /** Scripted mode: use only the built-in practice model, whatever the tier settings say. */
+  practiceOnly?: boolean;
 }
 
 export function priceOf(settings: AiSettings, ref: string, inTok: number, outTok: number) {
@@ -58,7 +60,7 @@ export async function callAi(deps: GatewayDeps, input: CallInput): Promise<CallR
   const settings = await deps.settings();
   const tier = router(input.purpose);
   const cfg = settings.tiers[tier];
-  const attempts = [cfg.main, cfg.main, cfg.backup];
+  const attempts = input.practiceOnly ? ["practice:rules-v1"] : [cfg.main, cfg.main, cfg.backup];
   const paid = attempts.some((m) => parseModel(m).provider !== "practice");
   if (paid) {
     const spent = await deps.spentToday(input.userId);

@@ -26,7 +26,8 @@ export interface Post {
 
 export interface ListRow { title: string; sub: string; chip: string; c: "ok" | "bad" | "warn" | "muted" }
 
-interface Base { cap?: string; fail?: boolean }
+/** `why`: the agent's one-line reason for this step, recorded for replay (scope correction item 2). */
+interface Base { cap?: string; fail?: boolean; why?: string }
 export type PhoneEvent =
   | (Base & { t: "notif"; app: string; text: string })
   | (Base & { t: "notif2"; app: string; text: string; day: number })
