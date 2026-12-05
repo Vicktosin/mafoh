@@ -1,5 +1,5 @@
 {
-  "id": "a400fab2-49dd-4f1b-9571-685cd37cf8c4",
+  "id": "25fbcbde-9c1f-41e5-bd31-bd79412fba4d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3114,6 +3114,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'business'"
+        },
+        "totp_secret_enc": {
+          "name": "totp_secret_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "ref_code": {
           "name": "ref_code",

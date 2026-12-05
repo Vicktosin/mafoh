@@ -31,14 +31,19 @@ export function fromAnthropic(j: { content: AContent[]; stop_reason: string; usa
   return { content, stop: j.stop_reason === "tool_use" ? "tool_use" : j.stop_reason === "max_tokens" ? "max_tokens" : "end", usage: { inputTokens: j.usage.input_tokens, outputTokens: j.usage.output_tokens } };
 }
 
+/** Key from the environment, or set in admin (packages/admin/keys, injected by the gateway's server deps). */
+let keySource: () => string = () => "";
+export const setAnthropicKeySource = (f: () => string) => { keySource = f; };
+const anthropicKey = () => process.env.ANTHROPIC_API_KEY || keySource();
+
 export const anthropicProvider: Provider = {
   id: "anthropic",
-  available: () => !!process.env.ANTHROPIC_API_KEY,
+  available: () => !!anthropicKey(),
   async call(model, req, signal) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       signal,
-      headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY ?? "", "anthropic-version": "2023-06-01" },
+      headers: { "content-type": "application/json", "x-api-key": anthropicKey(), "anthropic-version": "2023-06-01" },
       body: JSON.stringify(toAnthropicBody(model, req)),
     });
     if (!res.ok) throw new Error(`anthropic ${res.status}`);

@@ -7,7 +7,10 @@ import { getDb, schema } from "@mafoh/db/client";
 import { getSetting } from "@mafoh/admin/settings";
 import { callAi, type AiSettings, type CallInput, type GatewayDeps, type TierConfig } from "./gateway";
 import { practiceProvider } from "./providers/practice";
-import { anthropicProvider } from "./providers/anthropic";
+import { anthropicProvider, setAnthropicKeySource } from "./providers/anthropic";
+import { cachedKey, refreshKeys } from "@mafoh/admin/keys";
+
+setAnthropicKeySource(() => cachedKey("anthropic"));
 import type { Tier } from "./types";
 
 export * from "./types";
@@ -19,6 +22,7 @@ const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return 
 export const dbDeps: GatewayDeps = {
   providers: { practice: practiceProvider, anthropic: anthropicProvider },
   async settings(): Promise<AiSettings> {
+    await refreshKeys();
     return {
       tiers: await getSetting<Record<Tier, TierConfig>>("ai.tiers"),
       prices: await getSetting<AiSettings["prices"]>("ai.prices"),
@@ -45,4 +49,4 @@ export const ai = {
 };
 
 /** True when any real provider has a key, so live mode is possible at all. */
-export const liveCapable = () => anthropicProvider.available();
+export const liveCapable = async () => { await refreshKeys(); return anthropicProvider.available(); };

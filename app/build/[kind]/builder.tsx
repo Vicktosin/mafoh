@@ -5,6 +5,7 @@ import { BackLink, usePrefs } from "@mafoh/ui/prefs";
 import { PhonePlayer } from "@mafoh/ui/phone";
 import { AGENTS, KNOWLEDGE_SOURCES, STARTER, TOOLS, type AgentKind } from "@mafoh/agents/catalogue";
 import type { Scene, SceneList } from "@mafoh/simulation/types";
+import type { TemplateView } from "@mafoh/agents/server";
 
 const STEPS = ["Purpose", "Instructions", "Knowledge", "Tools and rules", "Task", "Put to work", "Results"];
 const fillBiz = (s: string, biz: string) => s.replace(/\{biz\}/g, biz);
@@ -13,8 +14,9 @@ const instrLen = (t: string) => t.split("\n").filter((l) => l.trim() && !/^(WHO 
 interface Draft { step: number; maxStep: number; name: string; goal: string; instr: string; know: Record<string, boolean>; facts: string; tools: Record<string, boolean>; maxDisc: number; refundApproval: boolean; trig: number }
 interface RunRes { runId: string; mode: string; fallbackReason: string | null; stopText: string; score: { total: number }; waitMs: number; work: Scene[]; workPlayN: number | null; results: Scene[]; resultsPlayN: number | null; task: string }
 
-export function Builder({ kind, bizName, bizType }: { kind: AgentKind; bizName: string; bizType: number }) {
-  const K = AGENTS[kind];
+export function Builder({ kind, tmpl, bizName, bizType }: { kind: AgentKind; tmpl: TemplateView; bizName: string; bizType: number }) {
+  // Words and tasks as admins last edited them; the tool allow-list stays from the catalogue.
+  const K = { ...AGENTS[kind], title: tmpl.title, defaultName: tmpl.defaultName, goal: tmpl.goal, example: tmpl.example, triggers: tmpl.triggers, tasks: tmpl.tasks.map((label) => ({ label })) };
   const prefs = usePrefs();
   const key = `mafoh-build-${kind}`;
   const fresh = (): Draft => ({ step: 0, maxStep: 0, name: K.defaultName, goal: K.goal, instr: fillBiz(STARTER, bizName), know: {}, facts: "", tools: {}, maxDisc: 5, refundApproval: true, trig: 0 });

@@ -33,7 +33,7 @@ export interface StartRun {
 
 export async function startRun(s: StartRun) {
   const db = await getDb();
-  const live = (s.kind === "wa" || s.kind === "sb") && liveCapable() && (await getFlag(`engine.live.${s.kind}`));
+  const live = (s.kind === "wa" || s.kind === "sb") && (await liveCapable()) && (await getFlag(`engine.live.${s.kind}`));
   const limits: Limits = {
     maxSteps: await getSetting<number>("run.max_steps"), maxRetries: await getSetting<number>("run.max_retries"),
     maxCostKobo: await getSetting<number>("run.max_cost_kobo"), maxMs: await getSetting<number>("run.max_ms"),

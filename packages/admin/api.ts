@@ -1,0 +1,291 @@
+/**
+ * Admin API (spec 13, 14.5). The dashboard (server actions) and the Admin MCP server both call these functions, so
+ * they share one set of rules: role check, zod validation, audit entry with before and after.
+ * The content agent role may create and edit DRAFTS only; it can never publish, see payments or learner data.
+ */
+import { and, asc, count, desc, eq, gte, ilike, or, sum } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, schema } from "@mafoh/db/client";
+import { AdminError, type Actor, type AdminRole } from "./auth";
+import { encrypt } from "./crypto";
+
+const can = (a: Actor, roles: AdminRole[]) => { if (a.role !== "super_admin" && !roles.includes(a.role)) throw new AdminError(403, "Your role cannot do this."); };
+
+export async function audit(a: Actor, action: string, entity: string, before: unknown, after: unknown) {
+  const db = await getDb();
+  await db.insert(schema.auditLog).values({ actorId: a.id, actorKind: a.kind, action, entity, before: (before ?? null) as object, after: (after ?? null) as object });
+}
+
+const Status = z.enum(["draft", "review", "published"]);
+const statusFor = (a: Actor, s?: z.infer<typeof Status>) => (a.kind === "agent" ? "draft" : s ?? "draft");
+
+/* ---------- content: levels, lessons, videos, segments, questions ---------- */
+export async function listContent(a: Actor) {
+  can(a, ["content_admin", "content_agent"]);
+  const db = await getDb();
+  const levels = await db.select().from(schema.levels).orderBy(asc(schema.levels.order));
+  const lessons = await db.select().from(schema.lessons).orderBy(asc(schema.lessons.order));
+  const qs = await db.select({ lessonId: schema.questions.lessonId, status: schema.questions.status }).from(schema.questions);
+  const segs = await db.select({ lessonId: schema.videoSegments.lessonId, videoId: schema.videoSegments.videoId }).from(schema.videoSegments);
+  const vids = await db.select({ id: schema.videos.id, source: schema.videos.source }).from(schema.videos);
+  return levels.map((l) => ({
+    ...l,
+    lessons: lessons.filter((x) => x.levelId === l.id).map((x) => {
+      const seg = segs.find((s) => s.lessonId === x.id);
+      return { ...x, questions: qs.filter((q) => q.lessonId === x.id).length, video: vids.find((v) => v.id === seg?.videoId)?.source ?? null };
+    }),
+  }));
+}
+
+export async function getLessonAdmin(a: Actor, lessonId: string) {
+  can(a, ["content_admin", "content_agent"]);
+  const db = await getDb();
+  const [lesson] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
+  if (!lesson) return null;
+  const segments = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
+  const videos = segments.length ? await db.select().from(schema.videos).where(eq(schema.videos.id, segments[0].videoId)) : [];
+  const questions = await db.select().from(schema.questions).where(eq(schema.questions.lessonId, lessonId));
+  const history = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entity, `lesson:${lessonId}`)).orderBy(desc(schema.auditLog.at)).limit(20);
+  return { lesson, segment: segments[0] ?? null, video: videos[0] ?? null, questions, history };
+}
+
+export const LessonInput = z.object({ title: z.string().trim().min(3).max(120), mins: z.number().int().min(1).max(120), module: z.string().max(60).nullable().optional(), lab: z.enum(["myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"]), status: Status.optional() });
+
+export async function createLesson(a: Actor, levelCode: string, raw: unknown) {
+  can(a, ["content_admin", "content_agent"]);
+  const p = LessonInput.parse(raw);
+  const db = await getDb();
+  const [lvl] = await db.select().from(schema.levels).where(eq(schema.levels.code, levelCode));
+  if (!lvl) throw new AdminError(403, "Unknown level.");
+  const [{ n }] = await db.select({ n: count() }).from(schema.lessons).where(eq(schema.lessons.levelId, lvl.id));
+  const [row] = await db.insert(schema.lessons).values({ levelId: lvl.id, order: n, title: p.title, mins: p.mins, module: p.module ?? null, lab: p.lab, status: statusFor(a, p.status) }).returning();
+  await audit(a, "create", `lesson:${row.id}`, null, row);
+  return row;
+}
+
+export async function updateLesson(a: Actor, lessonId: string, raw: unknown) {
+  can(a, ["content_admin", "content_agent"]);
+  const p = LessonInput.partial().parse(raw);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
+  if (!before) throw new AdminError(403, "Unknown lesson.");
+  if (a.kind === "agent" && before.status !== "draft") throw new AdminError(403, "Agents can only edit drafts.");
+  const next = { ...p, ...(p.status ? { status: statusFor(a, p.status) } : {}), version: before.version + 1 };
+  const [after] = await db.update(schema.lessons).set(next).where(eq(schema.lessons.id, lessonId)).returning();
+  await audit(a, p.status && p.status !== before.status ? `status:${p.status}` : "update", `lesson:${lessonId}`, before, after);
+  return after;
+}
+
+/** Roll back a lesson to the "before" of an audit entry (spec 13: version history and rollback). */
+export async function rollbackLesson(a: Actor, auditId: string) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const [e] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.id, auditId));
+  if (!e || !e.entity.startsWith("lesson:") || !e.before) throw new AdminError(403, "Nothing to roll back.");
+  const b = e.before as { title: string; mins: number; module: string | null; lab: string; status: string };
+  return updateLesson(a, e.entity.slice(7), { title: b.title, mins: b.mins, module: b.module, lab: b.lab as never, status: b.status as never });
+}
+
+export const VideoInput = z.object({
+  url: z.string().url().max(500), source: z.enum(["youtube", "licensed", "upload"]),
+  startS: z.number().int().min(0).max(36_000), endS: z.number().int().min(1).max(36_000),
+  licence: z.object({ owner: z.string().max(120).optional(), terms: z.string().max(500).optional() }).optional(),
+  expiresAt: z.string().date().nullable().optional(), transcript: z.string().max(100_000).optional(),
+}).refine((v) => v.endS > v.startS, { message: "The segment must end after it starts." });
+
+/** Add a video by link and set the lesson's segment (start and end). */
+export async function setLessonVideo(a: Actor, lessonId: string, raw: unknown) {
+  can(a, ["content_admin", "content_agent"]);
+  const p = VideoInput.parse(raw);
+  const db = await getDb();
+  if (a.kind === "agent") {
+    const [l] = await db.select({ status: schema.lessons.status }).from(schema.lessons).where(eq(schema.lessons.id, lessonId));
+    if (l?.status !== "draft") throw new AdminError(403, "Agents can only change videos on draft lessons.");
+  }
+  const [video] = await db.insert(schema.videos).values({ source: p.source, url: p.url, licence: p.licence ?? {}, expiresAt: p.expiresAt ? new Date(p.expiresAt) : null, transcript: p.transcript ?? null }).returning();
+  const [cur] = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
+  const seg = cur
+    ? (await db.update(schema.videoSegments).set({ videoId: video.id, startS: p.startS, endS: p.endS }).where(eq(schema.videoSegments.id, cur.id)).returning())[0]
+    : (await db.insert(schema.videoSegments).values({ lessonId, videoId: video.id, startS: p.startS, endS: p.endS }).returning())[0];
+  await audit(a, "video", `lesson:${lessonId}`, cur ?? null, { video, seg });
+  return { video, seg };
+}
+
+export const QuestionInput = z.object({
+  text: z.string().trim().min(5).max(300), options: z.array(z.string().trim().min(1).max(160)).min(2).max(5),
+  answer: z.number().int().min(0).max(4), explanation: z.string().trim().min(5).max(400), tsS: z.number().int().min(0).max(36_000), status: Status.optional(),
+}).refine((q) => q.answer < q.options.length, { message: "The answer must be one of the options." });
+
+/** Questions must come from the video: the timestamp must sit inside the lesson's segment (spec 6.1). */
+export async function saveQuestion(a: Actor, lessonId: string, raw: unknown, questionId?: string) {
+  can(a, ["content_admin", "content_agent"]);
+  const p = QuestionInput.parse(raw);
+  const db = await getDb();
+  const [seg] = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
+  if (!seg) throw new AdminError(403, "Add the lesson's video segment first.");
+  if (p.tsS < seg.startS || p.tsS > seg.endS) throw new AdminError(403, `The timestamp must be inside the segment (${seg.startS}s to ${seg.endS}s).`);
+  const values = { lessonId, segmentId: seg.id, text: p.text, options: p.options, answer: p.answer, explanation: p.explanation, tsS: p.tsS, status: statusFor(a, p.status) };
+  if (questionId) {
+    const [before] = await db.select().from(schema.questions).where(eq(schema.questions.id, questionId));
+    if (a.kind === "agent" && before?.status !== "draft") throw new AdminError(403, "Agents can only edit drafts.");
+    const [after] = await db.update(schema.questions).set(values).where(eq(schema.questions.id, questionId)).returning();
+    await audit(a, "update", `question:${questionId}`, before, after);
+    return after;
+  }
+  const [row] = await db.insert(schema.questions).values(values).returning();
+  await audit(a, "create", `question:${row.id}`, null, row);
+  return row;
+}
+
+export async function deleteQuestion(a: Actor, questionId: string) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const [before] = await db.delete(schema.questions).where(eq(schema.questions.id, questionId)).returning();
+  await audit(a, "delete", `question:${questionId}`, before, null);
+}
+
+/* ---------- agent templates and tasks ---------- */
+export async function listTemplates(a: Actor) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const t = await db.select().from(schema.agentTemplates);
+  const tasks = await db.select().from(schema.tasks).orderBy(asc(schema.tasks.order));
+  return t.map((x) => ({ ...x, tasks: tasks.filter((k) => k.agentKind === x.kind) }));
+}
+
+export const TemplateInput = z.object({
+  title: z.string().min(3).max(80), defaultName: z.string().min(1).max(16), goal: z.string().min(10).max(300),
+  exampleInstructions: z.string().min(20).max(4000), triggers: z.array(z.string().min(2).max(80)).min(1).max(6),
+  tip: z.string().max(300).nullable(), tasks: z.array(z.string().min(3).max(120)).min(1).max(8), status: z.enum(["draft", "published"]),
+});
+
+export async function updateTemplate(a: Actor, kind: string, raw: unknown) {
+  can(a, ["content_admin"]);
+  const p = TemplateInput.parse(raw);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.agentTemplates).where(eq(schema.agentTemplates.kind, kind));
+  if (!before) throw new AdminError(403, "Unknown agent.");
+  const [after] = await db.update(schema.agentTemplates).set({ title: p.title, defaultName: p.defaultName, goal: p.goal, exampleInstructions: p.exampleInstructions, triggers: p.triggers, tip: p.tip, status: p.status }).where(eq(schema.agentTemplates.kind, kind)).returning();
+  await db.delete(schema.tasks).where(eq(schema.tasks.agentKind, kind));
+  await db.insert(schema.tasks).values(p.tasks.map((label, order) => ({ agentKind: kind, label, order })));
+  await audit(a, "update", `agent_template:${kind}`, before, { ...after, tasks: p.tasks });
+  return after;
+}
+
+/* ---------- settings, flags, prices, API connections ---------- */
+export async function listSettings(a: Actor) {
+  can(a, []);
+  const db = await getDb();
+  const [settings, flags, prices, keys] = await Promise.all([db.select().from(schema.settings), db.select().from(schema.featureFlags), db.select().from(schema.prices), db.select({ key: schema.apiConnections.key, updatedAt: schema.apiConnections.updatedAt }).from(schema.apiConnections)]);
+  return { settings, flags, prices, keys };
+}
+
+export async function setSetting(a: Actor, key: string, value: unknown) {
+  can(a, []);
+  const k = z.string().regex(/^[a-z0-9_.]{3,60}$/).parse(key);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.settings).where(eq(schema.settings.key, k));
+  if (!before) throw new AdminError(403, "Unknown setting.");
+  if (typeof before.value !== typeof value || Array.isArray(before.value) !== Array.isArray(value)) throw new AdminError(403, "That value has the wrong type for this setting.");
+  await db.update(schema.settings).set({ value: value as object }).where(eq(schema.settings.key, k));
+  await audit(a, "setting", `setting:${k}`, before.value, value);
+}
+
+export async function setFlag(a: Actor, key: string, on: boolean) {
+  can(a, []);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.featureFlags).where(eq(schema.featureFlags.key, key));
+  if (!before) throw new AdminError(403, "Unknown flag.");
+  await db.update(schema.featureFlags).set({ value: on }).where(eq(schema.featureFlags.key, key));
+  await audit(a, "flag", `flag:${key}`, before.value, on);
+}
+
+export async function setPrice(a: Actor, product: string, amountKobo: number, active: boolean) {
+  can(a, []);
+  const amt = z.number().int().min(10_000).max(100_000_000).parse(amountKobo);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.prices).where(eq(schema.prices.product, product));
+  if (!before) throw new AdminError(403, "Unknown product.");
+  await db.update(schema.prices).set({ amountKobo: amt, active }).where(eq(schema.prices.product, product));
+  await audit(a, "price", `price:${product}`, before, { amountKobo: amt, active });
+}
+
+/** API keys are stored encrypted; the audit log records that a key changed, never the key. */
+export async function setApiKey(a: Actor, key: string, value: string) {
+  can(a, []);
+  // Only the AI provider key is read from admin today; Paystack and SMS keys are environment variables.
+  const k = z.enum(["anthropic"]).parse(key);
+  const v = z.string().min(10).max(400).parse(value.trim());
+  const db = await getDb();
+  await db.insert(schema.apiConnections).values({ key: k, valueEnc: encrypt(v) }).onConflictDoUpdate({ target: schema.apiConnections.key, set: { valueEnc: encrypt(v), updatedAt: new Date() } });
+  await audit(a, "api_key", `api:${k}`, null, { changed: true, last4: v.slice(-4) });
+}
+
+/* ---------- learners, payments (support), overview (analyst) ---------- */
+export async function searchLearners(a: Actor, q: string) {
+  can(a, ["support_admin"]);
+  const db = await getDb();
+  const term = `%${q.trim().slice(0, 40)}%`;
+  return db.select({ id: schema.users.id, name: schema.users.name, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt })
+    .from(schema.users).where(q.trim() ? or(ilike(schema.users.name, term), ilike(schema.users.phone, term)) : undefined).orderBy(desc(schema.users.createdAt)).limit(50);
+}
+
+/** Learner detail. Business data stays hidden (spec 13): only counts are shown. */
+export async function learnerDetail(a: Actor, userId: string) {
+  can(a, ["support_admin"]);
+  const db = await getDb();
+  const [u] = await db.select({ id: schema.users.id, name: schema.users.name, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt, deletedAt: schema.users.deletedAt }).from(schema.users).where(eq(schema.users.id, userId));
+  if (!u) return null;
+  const [done] = await db.select({ n: count() }).from(schema.progress).where(eq(schema.progress.userId, userId));
+  const certs = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, userId));
+  const pays = await db.select().from(schema.payments).where(eq(schema.payments.userId, userId)).orderBy(desc(schema.payments.createdAt));
+  const ents = await db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, userId));
+  const [runs] = await db.select({ n: count() }).from(schema.runs).where(eq(schema.runs.userId, userId));
+  await audit(a, "view", `learner:${userId}`, null, null);
+  return { user: u, lessonsTouched: done.n, certs, payments: pays.map((p) => ({ reference: p.reference, product: p.product, amountKobo: p.amountKobo, status: p.status, createdAt: p.createdAt })), entitlements: ents, runs: runs.n };
+}
+
+/** Fix access: grant the Business plan by hand (for example after a bank transfer outside Paystack). Audited. */
+export async function grantAccess(a: Actor, userId: string, reason: string) {
+  can(a, ["support_admin"]);
+  const r = z.string().trim().min(5).max(200).parse(reason);
+  const db = await getDb();
+  const source = `manual:${crypto.randomUUID()}`;
+  await db.insert(schema.entitlements).values({ userId, product: "biz", sourcePayment: source });
+  await audit(a, "grant_access", `learner:${userId}`, null, { product: "biz", reason: r, source });
+}
+
+export async function setRole(a: Actor, userId: string, role: string) {
+  can(a, []);
+  const r = z.enum(["learner", "super_admin", "content_admin", "support_admin", "analyst"]).parse(role);
+  const db = await getDb();
+  const [before] = await db.select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, userId));
+  await db.update(schema.users).set({ role: r }).where(eq(schema.users.id, userId));
+  await audit(a, "role", `learner:${userId}`, before, { role: r });
+}
+
+export async function overview(a: Actor) {
+  can(a, ["analyst", "support_admin", "content_admin"]);
+  const db = await getDb();
+  const day = new Date(Date.now() - 86_400_000), week = new Date(Date.now() - 7 * 86_400_000);
+  const one = async (q: Promise<{ n: number | string | null }[]>) => Number((await q)[0]?.n ?? 0);
+  const [checkups, completed, signups, paid, revenue, runsWeek, aiToday, aiWeek, guardBlocks] = await Promise.all([
+    one(db.select({ n: count() }).from(schema.checkups)),
+    one(db.select({ n: count() }).from(schema.checkups).where(gte(schema.checkups.completedAt, new Date(0)))),
+    one(db.select({ n: count() }).from(schema.users).where(eq(schema.users.role, "learner"))),
+    one(db.select({ n: count() }).from(schema.payments).where(eq(schema.payments.status, "success"))),
+    one(db.select({ n: sum(schema.payments.amountKobo) }).from(schema.payments).where(eq(schema.payments.status, "success"))),
+    one(db.select({ n: count() }).from(schema.runs).where(gte(schema.runs.startedAt, week))),
+    one(db.select({ n: sum(schema.aiCalls.costKobo) }).from(schema.aiCalls).where(gte(schema.aiCalls.createdAt, day))),
+    one(db.select({ n: sum(schema.aiCalls.costKobo) }).from(schema.aiCalls).where(gte(schema.aiCalls.createdAt, week))),
+    one(db.select({ n: count() }).from(schema.guardChecks).where(and(eq(schema.guardChecks.verdict, "block"), gte(schema.guardChecks.at, week)))),
+  ]);
+  const aiErrors = await one(db.select({ n: count() }).from(schema.aiCalls).where(and(eq(schema.aiCalls.ok, false), gte(schema.aiCalls.createdAt, week))));
+  return { checkups, completed, signups, paid, revenueKobo: revenue, conversion: completed ? Math.round((paid / completed) * 1000) / 10 : 0, runsWeek, aiTodayKobo: aiToday, aiWeekKobo: aiWeek, aiErrors, guardBlocks };
+}
+
+export async function auditLogPage(a: Actor, page = 0) {
+  can(a, []);
+  const db = await getDb();
+  return db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.at)).limit(50).offset(page * 50);
+}

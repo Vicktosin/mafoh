@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Skeleton } from "@mafoh/ui/shell";
+import { getLessonAdmin } from "@mafoh/admin/api";
+import { adminGate, when } from "../../ui";
+import { LessonForm, QuestionForm, Rollback, VideoForm } from "../forms";
+
+async function Inner({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  return adminGate(["content_admin"], "/admin/content", async (a) => {
+    const d = await getLessonAdmin(a, id);
+    if (!d) notFound();
+    const seg = d.segment ? { startS: d.segment.startS, endS: d.segment.endS } : null;
+    return (
+      <>
+        <Link className="btn btn-ghost btn-sm" href="/admin/content" style={{ alignSelf: "flex-start" }}>Back to lessons</Link>
+        <h1 style={{ fontSize: 26 }}>{d.lesson.title}</h1>
+        <div className="sim-grid">
+          <div className="stack" style={{ gap: 14 }}>
+            <LessonForm id={id} lesson={{ title: d.lesson.title, mins: d.lesson.mins, module: d.lesson.module, lab: d.lesson.lab, status: d.lesson.status }} />
+            <VideoForm id={id} video={d.video ? { url: d.video.url, source: d.video.source, transcript: d.video.transcript, licence: d.video.licence as { owner?: string; terms?: string } } : null} segment={seg} />
+            <h2 style={{ fontSize: 20 }}>Questions from the video</h2>
+            <p className="soft small">Each question must be answerable from this lesson&apos;s video and points to the moment it comes from.</p>
+            {d.questions.map((q) => <QuestionForm key={q.id} lessonId={id} segment={seg} q={{ id: q.id, text: q.text, options: q.options, answer: q.answer, explanation: q.explanation, tsS: q.tsS, status: q.status }} />)}
+            <QuestionForm lessonId={id} segment={seg} />
+          </div>
+          <div className="card stack" style={{ gap: 8 }}>
+            <strong>History</strong>
+            {d.history.length ? d.history.map((h) => (
+              <div key={h.id} className="stack" style={{ gap: 2, borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
+                <span className="small" style={{ fontWeight: 700 }}>{h.action} · {h.actorKind === "agent" ? "AI agent" : "person"}</span>
+                <span className="soft small">{when(h.at)}</span>
+                {h.before != null && h.action !== "video" && <Rollback auditId={h.id} />}
+              </div>
+            )) : <span className="soft small">No changes yet.</span>}
+          </div>
+        </div>
+      </>
+    );
+  });
+}
+
+export default function LessonAdmin(props: { params: Promise<{ id: string }> }) {
+  return <Suspense fallback={<Skeleton />}><Inner {...props} /></Suspense>;
+}

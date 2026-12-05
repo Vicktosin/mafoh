@@ -439,6 +439,7 @@ CREATE TABLE "users" (
 	"name" text,
 	"role" text DEFAULT 'learner' NOT NULL,
 	"mode" text DEFAULT 'business' NOT NULL,
+	"totp_secret_enc" text,
 	"ref_code" text,
 	"goal" text,
 	"locale" text DEFAULT 'en-NG' NOT NULL,

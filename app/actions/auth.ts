@@ -5,6 +5,7 @@ import { createSession, clearSession, getAnonId, getSession } from "@mafoh/ident
 import { cookies } from "next/headers";
 import { createUser, findUserByPhone, findUserByRefCode } from "@mafoh/identity/users";
 import { recordReferral } from "@mafoh/engagement/server";
+import { promoteIfListedAdmin } from "@mafoh/admin/auth";
 import { attachCheckups } from "@mafoh/funnel/server";
 import { upsertBusiness } from "@mafoh/business/server";
 
@@ -41,6 +42,7 @@ export async function signupAction(raw: unknown): Promise<R> {
   if (await findUserByPhone(phone)) return { error: "This number already has an account. Log in instead." };
   const u = await createUser({ phone, name: d.name, goal: d.goal, marketing: { whatsapp: d.waOptIn, sms: d.smsOptIn } });
   if (d.bizName) await upsertBusiness(u.id, { name: d.bizName, type: d.answers?.type ?? null, size: d.answers?.size ?? null, channels: d.answers?.channels });
+  await promoteIfListedAdmin(u.id, phone);
   const anon = await getAnonId();
   if (anon) await attachCheckups(anon, u.id);
   const ref = (await cookies()).get("mafoh_ref")?.value;
@@ -56,6 +58,7 @@ export async function loginAction(phoneRaw: unknown, codeRaw: unknown): Promise<
   const u = await findUserByPhone(phone);
   if (!u || u.deletedAt) return { error: "We could not find an account with this number." };
   if (!(await verifyOtp(phone, String(codeRaw)))) return { error: "That code is not right or has expired." };
+  await promoteIfListedAdmin(u.id, phone);
   await createSession({ uid: u.id, role: u.role });
   return { ok: true };
 }

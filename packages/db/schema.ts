@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   name: text("name"),
   role: text("role").notNull().default("learner"), // learner | super_admin | content_admin | support_admin | analyst | content_agent
   mode: text("mode").notNull().default("business"),
+  totpSecretEnc: text("totp_secret_enc"),
   refCode: text("ref_code").unique().$defaultFn(() => Math.random().toString(36).slice(2, 8)),
   goal: text("goal"),
   locale: text("locale").notNull().default("en-NG"),

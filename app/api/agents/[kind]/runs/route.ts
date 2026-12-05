@@ -2,7 +2,8 @@ import { z } from "zod";
 import { getSession } from "@mafoh/identity/session";
 import { hasBusinessPlan } from "@mafoh/billing/server";
 import { AGENTS, AGENT_ORDER, type AgentKind } from "@mafoh/agents/catalogue";
-import { saveAgentVersion } from "@mafoh/agents/server";
+import { getTemplate, saveAgentVersion } from "@mafoh/agents/server";
+import { getFlag } from "@mafoh/admin/settings";
 import { getBusiness } from "@mafoh/business/server";
 import { latestAnswers } from "@mafoh/funnel/server";
 import { ai, textOf } from "@mafoh/ai";
@@ -33,7 +34,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ kind: string }
   if (!p.success) return Response.json({ error: "Check the agent's details." }, { status: 400 });
   const a = p.data.agent;
   const tmpl = AGENTS[kind];
-  if (p.data.task != null && p.data.task >= tmpl.tasks.length) return Response.json({ error: "Unknown task." }, { status: 400 });
+  const view = await getTemplate(kind);
+  if (!view.published || !(await getFlag(`agent.${kind}`))) return Response.json({ error: "This agent is not available yet." }, { status: 403 });
+  if (p.data.task != null && p.data.task >= view.tasks.length) return Response.json({ error: "Unknown task." }, { status: 400 });
 
   // Safety check on the learner's instructions before the agent is saved.
   const v = await guard("instructions", a.instructions, async (r) => textOf(await ai.call({ purpose: "guard", request: r, userId: s.uid, agentKind: kind })));

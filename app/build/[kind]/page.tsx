@@ -6,6 +6,8 @@ import { AGENT_ORDER, type AgentKind } from "@mafoh/agents/catalogue";
 import { getSession } from "@mafoh/identity/session";
 import { hasBusinessPlan } from "@mafoh/billing/server";
 import { getBusiness } from "@mafoh/business/server";
+import { getTemplate } from "@mafoh/agents/server";
+import { getFlag } from "@mafoh/admin/settings";
 import { Builder } from "./builder";
 
 async function BuildInner({ params }: { params: Promise<{ kind: string }> }) {
@@ -27,7 +29,11 @@ async function BuildInner({ params }: { params: Promise<{ kind: string }> }) {
     );
   }
   const biz = await getBusiness(s.uid);
-  return <Builder kind={kind as AgentKind} bizName={biz?.name ?? "Your business"} bizType={biz?.type ?? 7} />;
+  const tmpl = await getTemplate(kind as AgentKind);
+  if (!tmpl.published || !(await getFlag(`agent.${kind}`))) {
+    return <div className="ob"><div className="row between"><Logo /></div><div className="spacer" /><h1 style={{ fontSize: 28 }}>This agent is coming soon</h1><p className="soft">It is not available yet. Try another agent for now.</p><Link className="btn btn-primary btn-block" href="/sims">My agents</Link><div className="spacer" /></div>;
+  }
+  return <Builder kind={kind as AgentKind} tmpl={tmpl} bizName={biz?.name ?? "Your business"} bizType={biz?.type ?? 7} />;
 }
 
 export default function BuildPage(props: { params: Promise<{ kind: string }> }) {
