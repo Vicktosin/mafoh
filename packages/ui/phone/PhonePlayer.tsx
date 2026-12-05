@@ -356,7 +356,7 @@ function Player(p: PhonePlayerProps & { scenes: SceneList }) {
         const lbl = seg.app === "call" ? "Play the call" : seg.app === "mail" ? "Watch the reply being written" : seg.app === "browser" ? "Watch it being built" : seg.app === "feed" ? "Watch it happen" : "Watch the conversation";
         segOverlay = (
           <button type="button" className="seg-play" onClick={() => { stopSpeech(); if (sound) primeSpeech(); setSegp({ s: si, e: 0, playing: true }); }}>
-            ▶ {lbl}
+            <PlayGlyph /> {lbl}
           </button>
         );
       }
@@ -422,6 +422,10 @@ function Player(p: PhonePlayerProps & { scenes: SceneList }) {
     </PhoneCtx.Provider>
   );
 }
+
+const PlayGlyph = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" style={{ verticalAlign: "-1px" }}><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
+);
 
 function NoticeBanner({ n, onOpen, live = false, out = false }: { n: PhoneNotice; onOpen: () => void; live?: boolean; out?: boolean }) {
   const id = appKey(n.app);
@@ -508,7 +512,7 @@ function ExploreScreen({ top, scenes, segp, filler }: { top: string; scenes: Sce
     );
   }
   if (id === "phone") {
-    return <ListScreen title="Recent calls" rows={idx.map((i) => <Row key={i} i={i} av={scenes[i].title[0]} avStyle={{ background: "#34C759", color: "#fff" }} title={scenes[i].title} sub={`${scenes[i].sub ?? ""} · made by your agent`} time={`▶ 0:${String(scenes[i].events.filter((e) => e.t === "say").length * 9).padStart(2, "0")}`} />)} />;
+    return <ListScreen title="Recent calls" rows={idx.map((i) => <Row key={i} i={i} av={scenes[i].title[0]} avStyle={{ background: "#34C759", color: "#fff" }} title={scenes[i].title} sub={`${scenes[i].sub ?? ""} · made by your agent`} time={`0:${String(scenes[i].events.filter((e) => e.t === "say").length * 9).padStart(2, "0")}`} />)} />;
   }
   if (id === "mafoh") {
     const dash = scenes.findIndex((s) => s.app === "dash");

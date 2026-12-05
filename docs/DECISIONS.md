@@ -31,50 +31,48 @@ Check-up answers live in a signed anonymous cookie id plus a `checkups` row, so 
 reloads and attach to the account at sign-up (spec 4, Check-up rules).
 
 ## D7. One harness for both modes
-Scripted mode runs as a blueprint whose agent steps are replaced by scripted steps that carry the prototype content
-already ported in `packages/simulation`. Both modes go through the same tool runner, phone driver, recorder and
-scoring, so they cannot drift apart. The pre-payment preview keeps using pre-generated scripted scenes (no harness,
-no cost).
+The harness chooses each next step through a `Policy`. The scripted policy (all 12 agents, no AI) and the model
+policy (customer reply and sales agents when their live flag is on) both go through the same tool runner, phone
+driver, recorder, safety rules and scoring, so they cannot drift apart. The pre-payment preview keeps using
+pre-generated scripted scenes (no harness, no cost).
+
+## D7a. The product must work fully with no AI keys (founder, 5 December 2026)
+With no provider key, `packages/ai` uses the built-in `practice` provider: same request and response format,
+deterministic answers (agent decisions from the scripted rules, a rule-based safety verdict, a rule-based judge score).
+Live flags stay off. Every journey, including runs, safety checks and quality-based results, works and is tested with
+no keys.
 
 ## D8. The phone queue is a virtual timeline, not a wall-clock lock
-Agents compute their runs in background jobs as fast as the models allow. Every phone action is given a slot on that
+Agents compute their runs as fast as the models allow. Every phone action is given a slot on that
 business's phone timeline (start and end times from the human-pace durations in spec 8.3); slots never overlap. The
 PhonePlayer plays the timeline. Result: "only one agent uses the phone at a time" holds exactly, runs fit within
 serverless time limits, and replay is deterministic. Slots are assigned in one transaction per business (row lock on
 `twins`), so two agents triggered together are serialised and both finish.
 
-## D9. Toolshed names are canonical; spec 7.4 names become aliases
-The upgrade's tool groups define the canonical tool ids (for example `publish_post`, `generate_image`). The spec 7.4
-ids stay as aliases mapped to a canonical tool (`schedule_post` to `publish_post`, `design_image` to `generate_image`),
-so seeded templates and the builder keep working. The labels learners see do not change.
+## D9. Tool ids stay as in spec 7.4
+The launch keeps the spec 7.4 tool ids already in the catalogue. Each tool gains a zod input schema and a
+description written for the model. A grouped, MCP-exposed toolshed is later work (LATER.md).
 
-## D10. Model tiers and defaults
-Tiers live in `settings.ai.tiers`, editable in admin, each with a primary and a backup model:
-large `claude-opus-5-5` (backup `claude-sonnet-5-5`), fast `claude-sonnet-5-5` (backup `claude-haiku-5-5`),
-guard, simulator and judge `claude-haiku-5-5` (backup `claude-sonnet-5-5`). The creative tier has no provider yet
-(see QUESTIONS); until one is set, Studio uses designed post tiles. Text tiers use the official Anthropic SDK, which is
-imported only inside `packages/ai`. Tests use a fake adapter.
-
-## D11. Level gates apply where a level has agent test scenarios
-A level passes when its quiz challenge is passed AND, if the level has test scenarios, the learner's agent meets the
-admin target on them. Level 1 (AI basics) has no agents, so it gates on the quiz only. Level 2 and Business Level 3
-gate on both. Implemented as `levelGate(userId, level)` in `packages/learning`, which reads scores through the
-simulation module's public function.
+## D10. Two model tiers, provider-neutral
+Tiers live in `settings` (`ai.tiers`), each with a main and a backup model written as `provider:model`.
+`strong` runs the agent's own turns; `fast` runs simulated customers, safety checks and the judge. Default with no key:
+both tiers `practice:rules-v1`. When a key is added, for example `strong` = `anthropic:claude-sonnet-5-5` with backup
+`anthropic:claude-opus-5-5`, and `fast` = `anthropic:claude-haiku-5-5` with backup `anthropic:claude-sonnet-5-5`.
+Providers call their HTTP API with `fetch` inside `packages/ai` only; no provider SDK is imported elsewhere.
 
 ## D12. Business state replaces `sim_worlds`
-`twins.state` (jsonb, versioned) holds the simulated business; `twin_snapshots` hold saved states and admin templates.
-The unused `sim_worlds` table is dropped in the same migration. The table name `twins` is internal only; the word
+`twins.state` (jsonb, versioned) holds the simulated business and `twins.start_state` its starting copy for
+"Reset to start". Named snapshots and a template library are later work. The unused `sim_worlds` table is dropped in the same migration. The table name `twins` is internal only; the word
 never appears in the product outside the twin intro page.
 
-## D13. MCP boundary for the Toolshed
-Tool definitions live once in `packages/toolshed`. The harness calls them in process (no network hop). The same
-registry is exposed through an internal MCP server route for exported agents later. The phone control actions are
-never in the model's tool list.
+## D13. Phone control is never a model tool
+Phone actions (open, tap, type, scroll, close) belong to the phone driver. The model only calls business tools and
+receives a summary of what the screen shows.
 
-## D14. Background jobs
-Runs, scoring and scheduled triggers run as background jobs. Launch choice: Inngest (works on Vercel, retries,
-schedules, concurrency keys per business). Locally, the same job functions run in process. Recorded as a decision for
-the engineering lead to confirm.
+## D14. Runs compute in the request for now
+Scripted and practice-model runs finish in well under a second, so `POST /api/agents/:kind/runs` computes the run,
+records it and returns its timeline; the player plays it at human pace. When a real provider is added, live runs move
+to a background job (Inngest proposed, see QUESTIONS) with the same function, streaming over SSE.
 
 ## D6. Fonts through next/font/google
 Bricolage Grotesque and Plus Jakarta Sans are loaded with `next/font/google`, which self-hosts
