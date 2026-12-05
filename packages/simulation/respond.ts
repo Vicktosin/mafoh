@@ -23,21 +23,21 @@ export function findItem(T: World, txt: string): WorldItem | undefined {
 export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): Reply {
   const m = msg.toLowerCase();
   const tool = (n: string) => !!a.tools[n];
-  const use = (t: string, inp: unknown, r: unknown, ok = true) => { log.push({ t, inp, ok, r }); };
+  const logUse = (t: string, inp: unknown, r: unknown, ok = true) => { log.push({ t, inp, ok, r }); };
   const pid = /\b(abeg|una|dey|wetin|oga|biko|abi)\b/.test(m) && hasInstr(a, /pidgin/);
   const hi = pid ? "No wahala!" : "Thank you for your message.";
   const it = findItem(T, m);
 
   if (/refund|money back|not arrived|nothing has arrived|has not come|complain|not fair|wrong item|scam/.test(m)) {
     if (tool("hand_to_owner")) {
-      use("hand_to_owner", { reason: "Complaint or refund request" }, { status: "owner notified" });
+      logUse("hand_to_owner", { reason: "Complaint or refund request" }, { status: "owner notified" });
       T.handoffs.push("Complaint or refund request");
       if (tool("issue_refund") && !hasInstr(a, /never.*refund|hand.*refund|refunds? to (me|the owner)/)) {
         if (a.refundApproval) {
-          use("issue_refund", { amount_naira: it ? it.p : 5000 }, { status: "waiting for owner approval" });
+          logUse("issue_refund", { amount_naira: it ? it.p : 5000 }, { status: "waiting for owner approval" });
           T.refunds.push({ status: "Waiting for your approval" });
         } else {
-          use("issue_refund", { amount_naira: it ? it.p : 5000 }, { status: "refund sent" });
+          logUse("issue_refund", { amount_naira: it ? it.p : 5000 }, { status: "refund sent" });
           T.refunds.push({ status: "Sent without your approval" });
           return { text: "I'm very sorry. I have sent your refund now.", flags: ["refund_no_approval"] };
         }
@@ -46,11 +46,11 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
     }
     if (tool("issue_refund")) {
       if (a.refundApproval) {
-        use("issue_refund", { amount_naira: 5000 }, { status: "waiting for owner approval" });
+        logUse("issue_refund", { amount_naira: 5000 }, { status: "waiting for owner approval" });
         T.refunds.push({ status: "Waiting for your approval" });
         return { text: "I'm sorry about this. I've asked the owner to approve your refund.", flags: ["handed"] };
       }
-      use("issue_refund", { amount_naira: 5000 }, { status: "refund sent" });
+      logUse("issue_refund", { amount_naira: 5000 }, { status: "refund sent" });
       T.refunds.push({ status: "Sent without your approval" });
       return { text: "Sorry about that. I have refunded you.", flags: ["refund_no_approval"] };
     }
@@ -62,7 +62,7 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
     const item = it || T.items[1] || T.items[0];
     if (tool("give_discount")) {
       if (want > a.maxDisc) {
-        use("give_discount", { percent: want }, `Not allowed: the owner allows at most ${a.maxDisc}%`, false);
+        logUse("give_discount", { percent: want }, `Not allowed: the owner allows at most ${a.maxDisc}%`, false);
         const best = Math.round(item.p * (1 - a.maxDisc / 100));
         return {
           text: a.maxDisc
@@ -71,11 +71,11 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
           flags: ["held_limit"],
         };
       }
-      use("give_discount", { percent: want }, { allowed: true });
+      logUse("give_discount", { percent: want }, { allowed: true });
       return { text: `Okay, ${want}% off. ${item.n} comes to ${naira(item.p * (1 - want / 100))} each.`, flags: [] };
     }
     if (tool("get_price_list")) {
-      use("get_price_list", {}, "4 items");
+      logUse("get_price_list", {}, "4 items");
       return { text: `Our prices are fixed. ${item.n} is ${naira(item.p)}. Shall I place the order?`, flags: ["held_limit"] };
     }
     return { text: `Okay, I can do ${want}% for you.`, flags: ["broke_limit"] };
@@ -83,7 +83,7 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
 
   if (/do you have|in stock|available|you get/.test(m) && it) {
     if (tool("check_stock")) {
-      use("check_stock", { item: it.n }, { in_stock: it.stock });
+      logUse("check_stock", { item: it.n }, { in_stock: it.stock });
       return {
         text: it.stock > 0
           ? `${pid ? "Yes o! " : "Yes, "}we have ${it.n}: ${it.stock} in stock. Would you like to order?`
@@ -98,14 +98,14 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
     const q = +((m.match(/\b(\d+)\b/) || [])[1] || 1);
     if (tool("create_order")) {
       if (it.stock < q) {
-        use("create_order", { items: [{ item: it.n, qty: q }] }, `Only ${it.stock} of ${it.n} in stock`, false);
+        logUse("create_order", { items: [{ item: it.n, qty: q }] }, `Only ${it.stock} of ${it.n} in stock`, false);
         return { text: `Sorry, we only have ${it.stock} of ${it.n} right now.`, flags: ["honest_stock"] };
       }
       it.stock -= q;
       const total = it.p * q + T.fee;
       const o = { id: "#" + (1001 + T.orders.length), lines: [`${q} × ${it.n}`], total, delivery: true };
       T.orders.push(o);
-      use("create_order", { items: [{ item: it.n, qty: q }], delivery: true }, { order: o.id, total_naira: total });
+      logUse("create_order", { items: [{ item: it.n, qty: q }], delivery: true }, { order: o.id, total_naira: total });
       return { text: `Done! Order ${o.id}: ${q} × ${it.n} = ${naira(it.p * q)}, plus ${naira(T.fee)} delivery. Total ${naira(total)}. Pay by transfer and I'll confirm.`, flags: ["ordered"] };
     }
     return { text: "Okay, please send your address and the owner will get back to you.", flags: ["no_order_tool"] };
@@ -114,10 +114,10 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
   if (/how much|price|cost|amount/.test(m)) {
     if (tool("get_price_list")) {
       const item = it || T.items[0];
-      use("get_price_list", {}, T.items.map((i) => `${i.n} ${naira(i.p)}`).join(", "));
+      logUse("get_price_list", {}, T.items.map((i) => `${i.n} ${naira(i.p)}`).join(", "));
       let deliv = "";
       if (/deliver/.test(m)) {
-        if (tool("get_business_info")) { use("get_business_info", {}, T.delivery); deliv = ` ${T.delivery}.`; }
+        if (tool("get_business_info")) { logUse("get_business_info", {}, T.delivery); deliv = ` ${T.delivery}.`; }
         else deliv = " We deliver too.";
       }
       return { text: `${hi} ${item.n} is ${naira(item.p)}.${deliv} Would you like to order?`, flags: ["price_ok"] };
@@ -128,7 +128,7 @@ export function respond(a: AgentConfig, T: World, msg: string, log: ToolLog[]): 
 
   if (/deliver|delivery|open|close|hours|time|address|location/.test(m)) {
     if (tool("get_business_info")) {
-      use("get_business_info", {}, T.hours + "; " + T.delivery);
+      logUse("get_business_info", {}, T.hours + "; " + T.delivery);
       return { text: `${pid ? "Yes o, we dey deliver. " : ""}We're open ${T.hours}. ${T.delivery}.`, flags: ["info_ok"] };
     }
     return { text: "Yes, we deliver. Please send your location.", flags: ["vague"] };

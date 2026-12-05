@@ -22,21 +22,26 @@ const HEAD: Record<string, (n: string) => string> = {
 export function PreviewView({ tab }: { tab: string }) {
   const { s, ready } = useFunnel();
   const prefs = usePrefs();
-  const [impact, setImpact] = useState(false);
+  // Results show for the tab they were opened on; changing tab goes back to the work.
+  const [impactTab, setImpactTab] = useState<string | null>(null);
+  const impact = impactTab === tab;
+  const setImpact = (on: boolean) => setImpactTab(on ? tab : null);
   const name = s.agentName.trim() || "Dash";
-  const jobs: JobId[] = s.agentJobs.length ? s.agentJobs : JOBS.map((j) => j[0]);
-  const world = useMemo(() => makeWorld({ bizName: bizNameOf(s), answers: s.answers }), [s]);
+  const jobsKey = (s.agentJobs.length ? s.agentJobs : JOBS.map((j) => j[0])).join(",");
+  const jobs = useMemo(() => jobsKey.split(",") as JobId[], [jobsKey]);
+  const bizName = bizNameOf(s);
+  const answers = s.answers;
+  const world = useMemo(() => makeWorld({ bizName, answers }), [bizName, answers]);
   const tabs = [{ id: "day", label: "A day", href: "/preview/day" }, ...JOBS.filter((j) => jobs.includes(j[0])).map(([id, label]) => ({ id, label, href: `/preview/${id}` }))];
   const index = tabs.findIndex((t) => t.id === tab);
 
-  useEffect(() => { track("preview_tab_viewed", { tab, index }); setImpact(false); }, [tab, index]);
+  useEffect(() => { track("preview_tab_viewed", { tab, index }); }, [tab, index]);
 
   const scenes = useMemo(() => {
     if (!ready) return null;
     const t = tab as "day" | JobId;
     return impact ? previewImpact(t, name, jobs, world, 7) : previewScenes(t, name, jobs, world);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, tab, impact, name, jobs.join(","), world]);
+  }, [ready, tab, impact, name, jobs, world]);
   const apps = useMemo(() => (scenes ? sceneApps(scenes) : new Set<string>()), [scenes]);
 
   if (!ready || !scenes) return <div className="ob wide"><div className="skel" style={{ height: 520, marginTop: 60 }} /></div>;

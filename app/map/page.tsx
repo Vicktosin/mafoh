@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Foh, Logo, Spot } from "@mafoh/ui";
 import { ThemeButton } from "@mafoh/ui/prefs";
 import { buildMap, READY } from "@mafoh/funnel/map";
@@ -11,10 +11,13 @@ const COLS = ["#FF5B3A", "#FFC53D", "#1FC28B", "#B9A7FF", "#1A1B3A", "#7FE5C0"];
 
 export default function MapPage() {
   const { s, set, ready } = useFunnel();
-  const animate = useRef<boolean | null>(null);
+  // Animation plays only on the first view (spec 4, Business Map rules).
+  const [doAnim] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try { return !JSON.parse(localStorage.getItem("mafoh-funnel") || "{}").mapSeen; } catch { return true; }
+  });
   useEffect(() => {
     if (!ready) return;
-    if (animate.current === null) animate.current = !s.mapSeen;
     if (!s.mapSeen) set({ mapSeen: true });
     track("map_viewed", {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -24,8 +27,7 @@ export default function MapPage() {
   const { parts: P, top, matched, problem } = buildMap(s.answers, s.goal);
   const sel = P.find((p) => p.k === s.mapSel) ?? top;
   const R = 80, C = 2 * Math.PI * R;
-  let acc = 0;
-  const doAnim = animate.current !== false;
+  const offsets = P.reduce<number[]>((a, p, i) => [...a, i === 0 ? 0 : a[i - 1] + (C * P[i - 1].pct) / 100], []);
   const quote = problem.charAt(0).toUpperCase() + problem.slice(1);
 
   return (
@@ -53,15 +55,13 @@ export default function MapPage() {
           <svg viewBox="0 0 220 220" className="pie" role="img" aria-label="Pie chart of where your time goes">
             {P.map((p, i) => {
               const len = (C * p.pct) / 100, gap = P.length > 1 ? 3 : 0;
-              const el = (
+              return (
                 <circle key={p.k} className="pie-seg" onClick={() => set({ mapSel: p.k })} cx="110" cy="110" r={R} fill="none" stroke={COLS[i % COLS.length]}
-                  strokeWidth={p.k === sel.k ? 40 : 30} strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-acc} transform="rotate(-90 110 110)"
+                  strokeWidth={p.k === sel.k ? 40 : 30} strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-offsets[i]} transform="rotate(-90 110 110)"
                   style={doAnim ? { animationDelay: `${i * 0.12}s` } : { animation: "none" }}>
                   <title>{`${p.k}: about ${p.pct}%`}</title>
                 </circle>
               );
-              acc += len;
-              return el;
             })}
             <text x="110" y="102" textAnchor="middle" className="pie-n">{sel.pct}%</text>
             <text x="110" y="126" textAnchor="middle" className="pie-l">{sel.k.length > 16 ? sel.k.split(" ")[0] : sel.k}</text>
