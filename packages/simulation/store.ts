@@ -3,7 +3,7 @@
  * Created from the owner's business profile and Check-up; changed by runs; "Reset to start" restores the starting
  * copy and never touches learner progress (which lives in the learning module's tables).
  */
-import { eq, max } from "drizzle-orm";
+import { desc, eq, max } from "drizzle-orm";
 import { getDb, schema, type DB } from "@mafoh/db/client";
 import type { CheckupAnswers } from "@mafoh/funnel/content";
 import { makeWorld, type World } from "./world";
@@ -21,6 +21,33 @@ export async function getOrCreateTwin(userId: string, seed: () => Promise<{ bizN
   return { id: row.id, state: world, version: row.version, phoneClockMs: row.phoneClockMs };
 }
 
+/**
+ * The owner confirmed real business data (prices, hours, delivery...). It becomes both the current state and the
+ * starting copy, so "Reset to start" keeps it. Creates the business state first if needed.
+ */
+export async function updateTwinBusiness(userId: string, seed: () => Promise<{ bizName: string; answers: CheckupAnswers }>, p: { items?: { n: string; p: number; stock?: number }[]; hours?: string; delivery?: string; fee?: number; returns?: string; bizName?: string }) {
+  const db = await getDb();
+  const t = await getOrCreateTwin(userId, seed);
+  const apply = (w: World): World => ({
+    ...w,
+    ...(p.bizName ? { bizName: p.bizName } : {}),
+    ...(p.hours ? { hours: p.hours } : {}),
+    ...(p.delivery ? { delivery: p.delivery } : {}),
+    ...(p.fee != null ? { fee: p.fee } : {}),
+    ...(p.returns ? { returns: p.returns } : {}),
+    ...(p.items?.length ? { items: p.items.map((x, i) => ({ n: x.n, p: x.p, stock: x.stock ?? [14, 6, 9, 20, 12][i % 5], reorder: 5 })) } : {}),
+  });
+  const [cur] = await db.select().from(schema.twins).where(eq(schema.twins.id, t.id));
+  await db.update(schema.twins).set({ state: apply(cur.state as World), startState: apply(cur.startState as World), version: cur.version + 1, updatedAt: new Date() }).where(eq(schema.twins.id, t.id));
+  return apply(cur.state as World);
+}
+
+export async function getTwinState(userId: string): Promise<World | null> {
+  const db = await getDb();
+  const [cur] = await db.select().from(schema.twins).where(eq(schema.twins.userId, userId));
+  return cur ? (cur.state as World) : null;
+}
+
 /** Restore the starting copy. Learner progress is untouched (different module, different tables). */
 export async function resetTwin(userId: string) {
   const db = await getDb();
@@ -35,10 +62,24 @@ export async function resetTwin(userId: string) {
  * take the next phone slot (D8: one phone queue per business, non-overlapping slots).
  * Returns null when the state changed meanwhile (the caller recomputes the run).
  */
-export async function commitRunToTwin(tx: DB, o: { twinId: string; version: number; state: World; runId: string; durationMs: number; now: number; action: unknown }) {
+/**
+ * `manual`: the learner started this run by hand. For the best experience (founder, 5 December 2026), a hand-started
+ * run cuts short the unwatched rest of the learner's previous hand-started run, so they never wait for a run they
+ * skipped. Runs started within 3 seconds of each other (two agents at once) and triggered runs still queue.
+ */
+export async function commitRunToTwin(tx: DB, o: { twinId: string; version: number; state: World; runId: string; durationMs: number; now: number; action: unknown; manual?: boolean }) {
   const [cur] = await tx.select().from(schema.twins).where(eq(schema.twins.id, o.twinId)).for("update");
   if (!cur || cur.version !== o.version) return null;
-  const startMs = Math.max(cur.phoneClockMs, o.now);
+  let clock = cur.phoneClockMs;
+  if (o.manual && clock > o.now) {
+    const [prev] = await tx.select().from(schema.phoneQueue).where(eq(schema.phoneQueue.twinId, o.twinId)).orderBy(desc(schema.phoneQueue.seq)).limit(1);
+    const prevManual = (prev?.action as { manual?: boolean } | null)?.manual;
+    if (prev && prevManual && prev.startMs <= o.now - 3000) {
+      await tx.update(schema.phoneQueue).set({ endMs: o.now }).where(eq(schema.phoneQueue.id, prev.id));
+      clock = o.now;
+    }
+  }
+  const startMs = Math.max(clock, o.now);
   const endMs = startMs + o.durationMs;
   const [last] = await tx.select({ n: max(schema.phoneQueue.seq) }).from(schema.phoneQueue).where(eq(schema.phoneQueue.twinId, o.twinId));
   await tx.insert(schema.phoneQueue).values({ twinId: o.twinId, seq: (last?.n ?? -1) + 1, runId: o.runId, startMs, endMs, action: o.action as object });

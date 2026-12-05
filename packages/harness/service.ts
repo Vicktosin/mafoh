@@ -27,6 +27,8 @@ export interface StartRun {
   agent: AgentConfig & { goal: string };
   task: number | null;
   business: () => Promise<{ bizName: string; answers: CheckupAnswers }>;
+  /** Started by the learner by hand (default). Triggered runs (later) pass false and always queue. */
+  manual?: boolean;
 }
 
 export async function startRun(s: StartRun) {
@@ -49,7 +51,7 @@ export async function startRun(s: StartRun) {
     const durationMs = phoneDurationMs(out.work as never);
     const saved = await db.transaction(async (tx) => {
       const t = tx as unknown as DB;
-      const slot = await commitRunToTwin(t, { twinId: twin.id, version: twin.version, state: out.world, runId, durationMs, now: Date.now(), action: { kind: "run", agentKind: s.kind, agentName: s.agent.name, scenes: out.work.length } });
+      const slot = await commitRunToTwin(t, { twinId: twin.id, version: twin.version, state: out.world, runId, durationMs, now: Date.now(), action: { kind: "run", agentKind: s.kind, agentName: s.agent.name, scenes: out.work.length, manual: s.manual !== false }, manual: s.manual !== false });
       if (!slot) return null;
       await t.insert(schema.runs).values({
         id: runId, userId: s.userId, agentVersionId: s.agentVersionId, agentKind: s.kind, taskIndex: s.task, twinId: twin.id,
@@ -65,6 +67,39 @@ export async function startRun(s: StartRun) {
     if (saved) return { runId, outcome: out, slot: saved, durationMs };
   }
   throw new Error("Your business was busy. Please try again.");
+}
+
+/** Runs per agent kind with the latest score, for the Simulators page, the guide and Your phone. */
+export async function runStats(userId: string) {
+  const db = await getDb();
+  const { eq, desc } = await import("drizzle-orm");
+  const rows = await db.select({ id: schema.runs.id, kind: schema.runs.agentKind, score: schema.runs.score, mode: schema.runs.mode, at: schema.runs.startedAt, impact: schema.runs.impact })
+    .from(schema.runs).where(eq(schema.runs.userId, userId)).orderBy(desc(schema.runs.startedAt));
+  return rows;
+}
+
+/** Scenes of a run (its work, in order) for replay and Your phone. */
+export async function runScenes(userId: string, runId: string) {
+  const db = await getDb();
+  const { and, eq, asc } = await import("drizzle-orm");
+  const [r] = await db.select().from(schema.runs).where(and(eq(schema.runs.id, runId), eq(schema.runs.userId, userId)));
+  if (!r) return null;
+  const ev = await db.select().from(schema.runEvents).where(eq(schema.runEvents.runId, runId)).orderBy(asc(schema.runEvents.seq));
+  return { run: r, scenes: ev.map((e) => e.payload) };
+}
+
+export async function listApprovals(userId: string) {
+  const db = await getDb();
+  const { eq, desc } = await import("drizzle-orm");
+  return db.select().from(schema.approvals).where(eq(schema.approvals.userId, userId)).orderBy(desc(schema.approvals.createdAt));
+}
+
+export async function decideApproval(userId: string, id: string, approve: boolean) {
+  const db = await getDb();
+  const { and, eq } = await import("drizzle-orm");
+  const r = await db.update(schema.approvals).set({ status: approve ? "approved" : "declined", decidedAt: new Date() })
+    .where(and(eq(schema.approvals.id, id), eq(schema.approvals.userId, userId), eq(schema.approvals.status, "pending"))).returning();
+  return r.length > 0;
 }
 
 export async function recordGuard(userId: string | null, subject: GuardSubject, text: string, v: GuardVerdict) {
