@@ -51,6 +51,7 @@ export async function verify2faAction(code: unknown) {
 
 /* ---------- content ---------- */
 export async function createLessonAction(level: string, input: unknown) { return run(["content_admin"], (a) => api.createLesson(a, level, input), "/admin/content"); }
+export async function setLevelStatusAction(code: string, status: "draft" | "published") { return run(["content_admin"], (a) => api.setLevelStatus(a, code, status), "/admin/content"); }
 export async function updateLessonAction(id: string, input: unknown) { return run(["content_admin"], (a) => api.updateLesson(a, id, input), "/admin/content"); }
 export async function rollbackLessonAction(auditId: string) { return run(["content_admin"], (a) => api.rollbackLesson(a, auditId), "/admin/content"); }
 export async function setVideoAction(id: string, input: unknown) { return run(["content_admin"], (a) => api.setLessonVideo(a, id, input), "/admin/content"); }

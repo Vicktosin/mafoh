@@ -201,6 +201,10 @@ CREATE TABLE "lessons" (
 	"module" text,
 	"lab" text NOT NULL,
 	"lab_config" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"habit" text,
+	"outcome" text,
+	"video_brief" jsonb,
+	"mission_id" text,
 	"status" text DEFAULT 'draft' NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL
 );
@@ -216,6 +220,35 @@ CREATE TABLE "levels" (
 	"status" text DEFAULT 'published' NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	CONSTRAINT "levels_code_unique" UNIQUE("code")
+);
+--> statement-breakpoint
+CREATE TABLE "mission_attempts" (
+	"id" text PRIMARY KEY NOT NULL,
+	"user_id" text NOT NULL,
+	"mission_id" text NOT NULL,
+	"stars" integer NOT NULL,
+	"details" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "mission_progress" (
+	"user_id" text NOT NULL,
+	"mission_id" text NOT NULL,
+	"best" integer DEFAULT 0 NOT NULL,
+	"tries" integer DEFAULT 0 NOT NULL,
+	"shown_how" boolean DEFAULT false NOT NULL,
+	"passed_at" timestamp with time zone,
+	CONSTRAINT "mission_progress_user_id_mission_id_pk" PRIMARY KEY("user_id","mission_id")
+);
+--> statement-breakpoint
+CREATE TABLE "missions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"level_code" text NOT NULL,
+	"type" text NOT NULL,
+	"title" text NOT NULL,
+	"config" jsonb NOT NULL,
+	"status" text DEFAULT 'published' NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "opportunities" (
@@ -493,6 +526,8 @@ ALTER TABLE "entitlements" ADD CONSTRAINT "entitlements_user_id_users_id_fk" FOR
 ALTER TABLE "guide_progress" ADD CONSTRAINT "guide_progress_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "imagined_agents" ADD CONSTRAINT "imagined_agents_checkup_id_checkups_id_fk" FOREIGN KEY ("checkup_id") REFERENCES "public"."checkups"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "lessons" ADD CONSTRAINT "lessons_level_id_levels_id_fk" FOREIGN KEY ("level_id") REFERENCES "public"."levels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "mission_attempts" ADD CONSTRAINT "mission_attempts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "mission_progress" ADD CONSTRAINT "mission_progress_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "opportunities" ADD CONSTRAINT "opportunities_map_id_business_maps_id_fk" FOREIGN KEY ("map_id") REFERENCES "public"."business_maps"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments" ADD CONSTRAINT "payments_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "phone_queue" ADD CONSTRAINT "phone_queue_twin_id_twins_id_fk" FOREIGN KEY ("twin_id") REFERENCES "public"."twins"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -516,6 +551,7 @@ ALTER TABLE "video_segments" ADD CONSTRAINT "video_segments_video_id_videos_id_f
 CREATE INDEX "checkups_anon_idx" ON "checkups" USING btree ("anon_id");--> statement-breakpoint
 CREATE INDEX "checkups_user_idx" ON "checkups" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "lessons_level_order" ON "lessons" USING btree ("level_id","order");--> statement-breakpoint
+CREATE INDEX "mission_attempts_user_idx" ON "mission_attempts" USING btree ("user_id","mission_id");--> statement-breakpoint
 CREATE INDEX "otp_phone_idx" ON "otp_codes" USING btree ("phone");--> statement-breakpoint
 CREATE UNIQUE INDEX "phone_queue_twin_seq" ON "phone_queue" USING btree ("twin_id","seq");--> statement-breakpoint
 CREATE INDEX "run_steps_run_idx" ON "run_steps" USING btree ("run_id");--> statement-breakpoint

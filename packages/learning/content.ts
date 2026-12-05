@@ -4,63 +4,10 @@
  * replaces videos and questions in the Content studio.
  */
 
-export type LevelCode = "L1" | "L2" | "BL3";
-export type LabType = "myths" | "xray" | "prompt" | "hunt" | "safe" | "agent" | "pickopp" | "sim" | "week";
+export { LEVELS, LEVEL_ORDER, HABITS, type LevelCode, type LabType, type LessonDef, type LevelDef, type Habit, type VideoBrief } from "./curriculum";
+import { LEVELS, type LevelCode } from "./curriculum";
 
-export interface LessonDef {
-  t: string;
-  mins: number;
-  q: [string, string[], number];
-  lab: LabType;
-  pv?: "restock" | "post" | "reply" | "price";
-  sim?: "wa" | "cs" | "sb";
-  mod?: string;
-}
-export interface LevelDef { code: LevelCode; n: number; name: string; cert: string; business?: boolean; lessons: LessonDef[] }
-
-const L = (t: string, mins: number, q: LessonDef["q"], lab: LabType, extra: Partial<LessonDef> = {}): LessonDef => ({ t, mins, q, lab, ...extra });
-
-export const LEVELS: Record<LevelCode, LevelDef> = {
-  L1: { code: "L1", n: 1, name: "AI basics", cert: "Mafoh AI Basics", lessons: [
-    L("What AI really is, and isn't", 14, ["What does today's AI mostly do?", ["Thinks exactly like a person", "Predicts likely answers from patterns it has learned", "Looks up right answers in a database"], 1], "myths"),
-    L('How AI "thinks": prediction', 12, ["When AI writes a sentence, it is mostly...", ["Choosing the most likely next word, again and again", "Copying a sentence from the internet", "Reading from a dictionary"], 0], "xray"),
-    L("Types of AI: text, image, voice, video, data", 16, ["Which type of AI turns a voice note into text?", ["Image AI", "Voice AI", "Video AI"], 1], "prompt", { pv: "restock" }),
-    L("The AI tools landscape", 18, ["Why compare the same task on different AI tools?", ["They always give the same answer", "Quality, speed and cost differ", "Only one tool works in Nigeria"], 1], "prompt", { pv: "restock" }),
-    L("Prompting 1: clear instructions", 20, ['What is missing from the prompt "Write a post"?', ["Context and format", "Nothing", "The word please"], 0], "prompt", { pv: "restock" }),
-    L("Prompting 2: examples and iteration", 17, ["The first answer is weak. What should you do?", ["Give up", "Give an example and ask again", "Type in capital letters"], 1], "prompt", { pv: "post" }),
-    L("Giving AI your context", 15, ["How do you get AI to answer using your own price list?", ["Hope it already knows", "Give it the price list", "Ask the same question twice"], 1], "prompt", { pv: "reply" }),
-    L("When AI is wrong: hallucinations and bias", 19, ['An AI "hallucination" is when AI...', ["Confidently states something false", "Refuses to answer", "Runs slowly"], 0], "hunt"),
-    L("Checking AI's work", 13, ["Before sending an AI answer to a customer, you should...", ["Send it quickly", "Check facts, prices and names", "Make it longer"], 1], "hunt"),
-    L("Privacy, safety and ethics", 14, ["Which is not safe to paste into a public AI tool?", ["Ideas for a sale post", "A customer's bank details", "A list of post topics"], 1], "safe"),
-    L("AI for images, voice and video", 22, ["AI made a flyer with a wrong price. Who is responsible?", ["The AI tool", "You", "Nobody"], 1], "prompt", { pv: "post" }),
-    L("Your personal AI toolkit", 12, ["What goes in your personal AI toolkit?", ["Prompts and templates that worked for you", "Every AI app you can find", "Your passwords"], 0], "prompt", { pv: "reply" }),
-  ] },
-  L2: { code: "L2", n: 2, name: "Agentic AI", cert: "Mafoh Agentic AI", lessons: [
-    L("From chatbot to agent", 15, ["What can an agent do that a chatbot can't?", ["Answer questions", "Plan steps and use tools to finish a task", "Use nicer words"], 1], "agent"),
-    L("Anatomy of an agent", 14, ["Which of these are parts of an agent?", ["Goal, tools, memory and steps", "A screen and a keyboard", "A phone number"], 0], "agent"),
-    L("Workflows vs agents", 12, ["Sending the same report every Friday is a...", ["Workflow", "Agent", "Neither"], 0], "agent"),
-    L("Automation basics: triggers and actions", 18, ["In 'when a form is filled, send an email', the form is the...", ["Action", "Trigger", "Agent"], 1], "agent"),
-    L("Connecting AI to apps", 16, ["Why connect AI to your apps?", ["So it can read and act on your real information", "To make the apps slower", "The law requires it"], 0], "agent"),
-    L("Build your first agent", 24, ["Your agent has 2 tools. What should you do before trusting it?", ["Test it on real requests", "Give it more tools", "Nothing"], 0], "agent"),
-    L("Memory and context", 13, ["Memory lets an agent...", ["Remember earlier details", "Run without power", "Never make mistakes"], 0], "agent"),
-    L("The Control Room", 15, ["Why watch every step an agent takes?", ["To see where it went wrong", "To slow it down", "It looks nice"], 0], "agent"),
-    L("When agents fail", 17, ["An agent got stuck. What helps most?", ["Clearer instructions and limits", "Restarting your phone", "Paying more"], 0], "agent"),
-    L("Safety: permissions and human approval", 16, ["Which action should always need your approval?", ["Sending money or refunds", "Checking the time", "Fixing spelling"], 0], "agent"),
-    L("Agent teams", 14, ["In an agent team, the manager agent...", ["Splits the task and checks the work", "Does nothing", "Pays the other agents"], 0], "agent"),
-    L("Agents for your work or business", 20, ["Which is a good first agent for a small business?", ["Answering stock questions", "Signing contracts", "Hiring staff"], 0], "agent"),
-  ] },
-  BL3: { code: "BL3", n: 3, name: "Apply it: your business", cert: "Mafoh AI for Business", business: true, lessons: [
-    L("Business Map: choose your first move", 10, ["Where should you start?", ["Your top opportunity", "Everything at once", "The hardest part first"], 0], "pickopp", { mod: "Business Map" }),
-    L("Safe AI for business", 14, ["A customer sends you their card number. You should...", ["Never paste it into an AI tool", "Paste it in to get help", "Share it in a staff group"], 0], "safe", { mod: "Safe AI" }),
-    L("Customers A: reply guides that sound like you", 16, ["Which messages should your reply assistant hand to you?", ["Complaints and refunds", "Opening hours", "Delivery areas"], 0], "prompt", { pv: "reply", mod: "Customers" }),
-    L("Customers B: test your reply assistant", 12, ["What makes a good reply guide?", ["Clear answers to your most common questions", "Long paragraphs", "Jokes in every reply"], 0], "sim", { sim: "wa", mod: "Customers" }),
-    L("Marketing A: posts in your own voice", 18, ["A good post in your voice is...", ["Written the way you really talk to customers", "Full of big words", "Copied from a competitor"], 0], "prompt", { pv: "post", mod: "Marketing" }),
-    L("Marketing B: a week of content", 12, ["Before posting AI content, check...", ["Prices, names and claims", "Only the colours", "Nothing"], 0], "sim", { sim: "cs", mod: "Marketing" }),
-    L("Sales A: a clean price list", 15, ["Why give your sales assistant a clean price list?", ["So every quote is correct", "To look busy", "It makes no difference"], 0], "prompt", { pv: "price", mod: "Sales and prices" }),
-    L("Sales B: test your sales bot", 12, ["A buyer asks for more discount than you allow. Your assistant should...", ["Hold your limit politely", "Agree to anything", "Stop replying"], 0], "sim", { sim: "sb", mod: "Sales and prices" }),
-    L("Your week with AI", 14, ["How do you know AI is really helping?", ["Measure time and results before and after", "Guess", "Ask a friend"], 0], "week", { mod: "Your week" }),
-  ] },
-};
+/** Levels with lessons learners can take now (Level 4 is added when published). */
 export const LEVEL_ORDER_BIZ: LevelCode[] = ["L1", "L2", "BL3"];
 export const FREE_LESSONS = 3;
 

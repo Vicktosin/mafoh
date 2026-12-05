@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@mafoh/ui/shell";
 import { getLessonAdmin } from "@mafoh/admin/api";
 import { adminGate, when } from "../../ui";
-import { LessonForm, QuestionForm, Rollback, VideoForm } from "../forms";
+import { LessonForm, QuestionForm, Rollback, VideoBriefPanel, VideoForm } from "../forms";
 
 async function Inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,6 +20,11 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
         <div className="sim-grid">
           <div className="stack" style={{ gap: 14 }}>
             <LessonForm id={id} lesson={{ title: d.lesson.title, mins: d.lesson.mins, module: d.lesson.module, lab: d.lesson.lab, status: d.lesson.status }} />
+            <div className="card stack" style={{ gap: 4 }}>
+              <span className="row"><span className="chip lilac">{d.lesson.habit ?? "No habit"}</span><span className="soft small">Mission {d.lesson.missionId ?? "none"}</span></span>
+              {d.lesson.outcome && <span className="small"><strong>Outcome:</strong> {d.lesson.outcome}</span>}
+            </div>
+            <VideoBriefPanel brief={d.lesson.videoBrief ?? null} />
             <VideoForm id={id} video={d.video ? { url: d.video.url, source: d.video.source, transcript: d.video.transcript, licence: d.video.licence as { owner?: string; terms?: string } } : null} segment={seg} />
             <h2 style={{ fontSize: 20 }}>Questions from the video</h2>
             <p className="soft small">Each question must be answerable from this lesson&apos;s video and points to the moment it comes from.</p>

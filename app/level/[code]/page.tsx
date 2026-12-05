@@ -5,13 +5,14 @@ import { Icon } from "@mafoh/ui";
 import { Shell, Skeleton } from "@mafoh/ui/shell";
 import { BackLink } from "@mafoh/ui/prefs";
 import { learnerSummary, nextLesson } from "../../lib/learner";
-import { Rail, PageHint } from "../../components/parts";
+import { Rail, PageHint, HabitChip, LevelSummary } from "../../components/parts";
 
 async function Inner({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const s = await learnerSummary();
   const L = s.levels.find((l) => l.code === code);
   if (!L) notFound();
+  if (L.comingSoon) return <Shell active="roadmap" rail={<Rail s={s} />}><BackLink href="/roadmap" label="Roadmap" /><LevelSummary l={L} /></Shell>;
   const nx = nextLesson(s);
   const done = L.lessons.filter((x) => x.done).length;
   const allDone = done === L.lessons.length;
@@ -32,8 +33,11 @@ async function Inner({ params }: { params: Promise<{ code: string }> }) {
           return (
             <Link key={l.id} className="lrow" href={l.open ? `/lesson/${l.id}` : "/pay"}>
               <span className={`st ${l.done ? "done" : now ? "now" : ""}`}>{l.done ? <Icon name="check" /> : l.open ? l.i + 1 : <Icon name="lock" />}</span>
-              <span className="t">{l.module && <span className="soft small" style={{ display: "block" }}>{l.module}</span>}{l.title}</span>
-              <span className="soft small">{l.mins + 20} min</span>
+              <span className="t">
+                {l.module && <span className="soft small" style={{ display: "block" }}>{l.module}</span>}{l.title}
+                {l.outcome && <span className="soft small" style={{ display: "block", fontWeight: 500 }}>{l.outcome}</span>}
+              </span>
+              <span className="stack" style={{ gap: 4, alignItems: "flex-end" }}><HabitChip habit={l.habit} /><span className="soft small">{l.mins + 10} min</span></span>
             </Link>
           );
         })}

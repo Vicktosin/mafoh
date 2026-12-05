@@ -164,6 +164,11 @@ export const lessons = pgTable("lessons", {
   module: text("module"),
   lab: text("lab").notNull(),
   labConfig: jsonb("lab_config").$type<Record<string, unknown>>().notNull().default({}),
+  habit: text("habit"),
+  outcome: text("outcome"),
+  /** Admin only: must-cover points, ideal length, creator search terms. Never sent to learners. */
+  videoBrief: jsonb("video_brief").$type<{ cover: string; length: string; search: string[] }>(),
+  missionId: text("mission_id"),
   status: text("status").notNull().default("draft"),
   version: integer("version").notNull().default(1),
 }, (t) => [uniqueIndex("lessons_level_order").on(t.levelId, t.order)]);
@@ -225,6 +230,38 @@ export const placements = pgTable("placements", {
   chosen: text("chosen").notNull(),
   createdAt: created(),
 });
+
+/**
+ * Missions (phase 2): the practice part of each lesson, as data edited in admin. `config` holds the starting
+ * snapshot, goal, steps, success rules, scripted responses, star thresholds, Foh hint, worked example and Toolkit items.
+ */
+export const missions = pgTable("missions", {
+  id: text("id").primaryKey(), // e.g. L1-05
+  levelCode: text("level_code").notNull(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  config: jsonb("config").$type<Record<string, unknown>>().notNull(),
+  status: text("status").notNull().default("published"),
+  version: integer("version").notNull().default(1),
+});
+
+export const missionAttempts = pgTable("mission_attempts", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  missionId: text("mission_id").notNull(),
+  stars: integer("stars").notNull(),
+  details: jsonb("details").notNull().default({}),
+  createdAt: created(),
+}, (t) => [index("mission_attempts_user_idx").on(t.userId, t.missionId)]);
+
+export const missionProgress = pgTable("mission_progress", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  missionId: text("mission_id").notNull(),
+  best: integer("best").notNull().default(0),
+  tries: integer("tries").notNull().default(0),
+  shownHow: boolean("shown_how").notNull().default(false),
+  passedAt: timestamp("passed_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.userId, t.missionId] })]);
 
 export const certificates = pgTable("certificates", {
   id: id(),

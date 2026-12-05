@@ -46,7 +46,21 @@ export function Locked({ title, text, href, cta = "See the Business plan" }: { t
   );
 }
 
+const HABIT_CHIP: Record<string, string> = { Choose: "sun", Tell: "lilac", Check: "mint", Care: "coral" };
+export function HabitChip({ habit }: { habit: string | null | undefined }) {
+  if (!habit) return null;
+  return <span className={`chip ${HABIT_CHIP[habit] ?? "line"}`} title={{ Choose: "Decide what to hand to AI", Tell: "Describe the task clearly", Check: "Check what comes back", Care: "Use AI responsibly" }[habit] ?? ""}>{habit}</span>;
+}
+
 export function LevelSummary({ l }: { l: LearnerSummary["levels"][number] }) {
+  if (l.comingSoon) {
+    return (
+      <div className="card row between nowrap" style={{ opacity: 0.75 }}>
+        <span className="stack" style={{ gap: 0 }}><strong>Level {l.n}: {l.name}</strong><span className="soft small">Coming soon, included in your plan</span></span>
+        <Icon name="clock" size={22} />
+      </div>
+    );
+  }
   const done = l.lessons.filter((x) => x.done).length;
   return (
     <Link className="card stack" href={`/level/${l.code}`} style={{ gap: 8, textDecoration: "none", padding: 16 }}>

@@ -10,7 +10,7 @@ import { HUNT, PCHIPS, PRACTISE, PROMPTS, SIMTASK, SORTS, XRAY, type SortKey } f
 import { answerAction, finishLessonAction, progressAction } from "../../actions/learn";
 
 const STEPN = ["Learn", "Remember", "Practise", "Lab", "Simulate"];
-interface LessonInfo { id: string; title: string; mins: number; lab: string; order: number; level: string; levelN: number; count: number; next: string | null }
+interface LessonInfo { id: string; title: string; mins: number; lab: string; order: number; level: string; levelN: number; count: number; next: string | null; habit?: string | null; outcome?: string | null; missionId?: string | null }
 interface Seg { id: string; startS: number; endS: number; video: { source: string; url: string | null } | null }
 interface Q { id: string; text: string; options: string[]; tsS: number }
 
@@ -301,6 +301,12 @@ export function LessonPlayer(p: {
   return (
     <>
       <h1 style={{ fontSize: 28 }}>{l.title}</h1>
+      {(l.habit || l.outcome) && (
+        <div className="row nowrap" style={{ alignItems: "flex-start", gap: 10 }}>
+          {l.habit && <span className={`chip ${{ Choose: "sun", Tell: "lilac", Check: "mint", Care: "coral" }[l.habit] ?? "line"}`}>{l.habit}</span>}
+          {l.outcome && <p className="soft" style={{ margin: 0 }}><strong style={{ color: "var(--fg)" }}>You will be able to:</strong> {l.outcome}</p>}
+        </div>
+      )}
       <div className="steps" aria-label="Lesson steps">{STEPN.map((s, j) => <span key={s} className={j < step ? "done" : j === step ? "now" : ""}>{j < step ? "Done" : s}</span>)}</div>
       <div className="card stack" style={{ gap: 14 }}>{body}</div>
       {done && (

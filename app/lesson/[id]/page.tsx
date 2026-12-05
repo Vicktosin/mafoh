@@ -22,7 +22,7 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
   }
   const answers = (await latestAnswers(s.uid)) ?? {};
   const levelDef = LEVELS[L.level.code];
-  const def = levelDef.lessons[L.lesson.order];
+  const def = levelDef?.lessons[L.lesson.order];
   const ran: Record<string, { score: number }> = {};
   s.runs.forEach((r) => { if (!ran[r.kind]) ran[r.kind] = { score: Math.round(r.score ?? 0) }; });
   return (
@@ -30,7 +30,7 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
       <PageHint s={s} route="lesson" />
       <div className="row between"><BackLink href={`/level/${L.level.code}`} label={`Level ${L.level.n}`} /><span className="soft small" style={{ fontWeight: 700 }}>Lesson {L.lesson.order + 1} of {L.level.count}</span></div>
       <LessonPlayer
-        lesson={{ id: L.lesson.id, title: L.lesson.title, mins: L.lesson.mins, lab: L.lesson.lab, order: L.lesson.order, level: L.level.code, levelN: L.level.n, count: L.level.count, next: L.next }}
+        lesson={{ id: L.lesson.id, title: L.lesson.title, mins: L.lesson.mins, lab: L.lesson.lab, order: L.lesson.order, level: L.level.code, levelN: L.level.n, count: L.level.count, next: L.next, habit: L.lesson.habit, outcome: L.lesson.outcome, missionId: L.lesson.missionId }}
         def={{ pv: def?.pv ?? null, sim: def?.sim ?? null }}
         segment={L.segments[0] ?? null}
         questions={L.questions.map((q) => ({ id: q.id, text: q.text, options: q.options, tsS: q.tsS }))}

@@ -37,7 +37,7 @@ export async function learnerSummary() {
     { id: "watch", t: "Give it a task and watch it work", d: "Your phone opens and you watch the agent do the job, then the results.", done: runs.length > 0, go: "/sims", routes: ["sims", "build"], hint: "Open the agent you built, go to Task and pick one. Then watch your phone." },
     { id: "live", t: "Switch your agent on", d: "Let it keep working on your business in the simulation.", done: agents.some((a) => a.live), go: "/sims", routes: ["sims", "build"], hint: "On the Results step, tap Switch it on." },
     { id: "pass", t: `Pass the Level ${first?.n ?? 1} challenge`, d: "5 questions. Pass with 4 or more to earn your first certificate.", done: !!first?.passed, go: "/roadmap", routes: ["roadmap", "challenge", "level"], hint: "Finish the lessons in this level, then take its challenge." },
-    { id: "all", t: "Finish every level", d: "Then you can take your agents into your real business.", done: levels.every((l) => l.passed), go: "/roadmap", routes: ["roadmap"], hint: "Keep going level by level. Each one ends with a challenge and a certificate." },
+    { id: "all", t: "Finish every level", d: "Then you can take your agents into your real business.", done: levels.filter((l) => !l.comingSoon).every((l) => l.passed), go: "/roadmap", routes: ["roadmap"], hint: "Keep going level by level. Each one ends with a challenge and a certificate." },
   ];
   const start = placement?.chosen ?? "L1";
   return { uid, user, paid, biz, files, guide, streak, agents, runs, levels, steps, start };
@@ -48,7 +48,7 @@ export type LearnerSummary = Awaited<ReturnType<typeof learnerSummary>>;
 /** Next lesson to do: first not-done lesson from the chosen starting level onward. */
 export function nextLesson(s: LearnerSummary) {
   const startIdx = Math.max(0, s.levels.findIndex((l) => l.code === s.start));
-  for (const l of s.levels.slice(startIdx)) {
+  for (const l of s.levels.slice(startIdx).filter((x) => !x.comingSoon)) {
     const x = l.lessons.find((ls) => !ls.done);
     if (x) return { level: l, lesson: x };
     if (!l.passed) return { level: l, lesson: null };

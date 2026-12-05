@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createLessonAction, deleteQuestionAction, rollbackLessonAction, saveQuestionAction, setVideoAction, updateLessonAction } from "../../actions/admin";
+import { setLevelStatusAction, createLessonAction, deleteQuestionAction, rollbackLessonAction, saveQuestionAction, setVideoAction, updateLessonAction } from "../../actions/admin";
 
 const LABS = ["myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"];
 const Msg = ({ m }: { m: string }) => (m ? <span className="small" role="status" style={{ fontWeight: 600, color: m.startsWith("Saved") ? "var(--mint-ink)" : "var(--error)" }}>{m}</span> : null);
@@ -13,6 +13,32 @@ const useSave = () => {
 };
 const toS = (v: string) => { const p = v.split(":").map((x) => +x || 0); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+export function LevelStatus({ code, status }: { code: string; status: string }) {
+  const { m, save } = useSave();
+  const live = status === "published";
+  return (
+    <span className="row">
+      <span className={`chip ${live ? "mint" : "line"}`}>{live ? "Level published" : "Level coming soon"}</span>
+      <button className="btn btn-ghost btn-sm" onClick={() => save(setLevelStatusAction(code, live ? "draft" : "published"))}>{live ? "Unpublish level" : "Publish level"}</button>
+      <Msg m={m} />
+    </span>
+  );
+}
+
+/** The content team's brief for finding a creator video (admin only, never shown to learners). */
+export function VideoBriefPanel({ brief }: { brief: { cover: string; length: string; search: string[] } | null }) {
+  if (!brief) return <div className="card"><strong>Video brief</strong><p className="soft small">No brief for this lesson.</p></div>;
+  return (
+    <div className="card stack" style={{ gap: 8, background: "var(--sun-soft)", borderColor: "transparent" }}>
+      <strong>Video brief: what to look for</strong>
+      <span className="small"><strong>Must cover:</strong> {brief.cover}</span>
+      <span className="small"><strong>Ideal length:</strong> {brief.length}</span>
+      {brief.search.length > 0 && <span className="small"><strong>Search for:</strong> {brief.search.map((s) => `"${s}"`).join(", ")}</span>}
+      <span className="soft small">Clear sound, simple English, a real demonstration; recent for tools, evergreen for ideas; African creators first where quality is equal.</span>
+    </div>
+  );
+}
 
 export function NewLesson({ level }: { level: string }) {
   const [open, setOpen] = useState(false);

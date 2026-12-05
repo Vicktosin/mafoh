@@ -86,6 +86,21 @@ export async function rollbackLesson(a: Actor, auditId: string) {
   return updateLesson(a, e.entity.slice(7), { title: b.title, mins: b.mins, module: b.module, lab: b.lab as never, status: b.status as never });
 }
 
+/** Publish or unpublish a whole level (for example Level 4 when its content is ready). */
+export async function setLevelStatus(a: Actor, code: string, status: "draft" | "published") {
+  can(a, ["content_admin"]);
+  const s = z.enum(["draft", "published"]).parse(status);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.levels).where(eq(schema.levels.code, code));
+  if (!before) throw new AdminError(403, "Unknown level.");
+  if (s === "published") {
+    const ls = await db.select().from(schema.lessons).where(eq(schema.lessons.levelId, before.id));
+    if (!ls.some((l) => l.status === "published")) throw new AdminError(403, "Publish at least one lesson in this level first.");
+  }
+  await db.update(schema.levels).set({ status: s }).where(eq(schema.levels.id, before.id));
+  await audit(a, `status:${s}`, `level:${code}`, { status: before.status }, { status: s });
+}
+
 export const VideoInput = z.object({
   url: z.string().url().max(500), source: z.enum(["youtube", "licensed", "upload"]),
   startS: z.number().int().min(0).max(36_000), endS: z.number().int().min(1).max(36_000),

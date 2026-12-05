@@ -12,20 +12,23 @@ export async function roadmap(userId: string, paid: boolean) {
   const certs = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, userId));
   const doneSet = new Set(done.map((d) => d.lessonId));
   return lv.map((l) => {
-    const lessons = ls.filter((x) => x.levelId === l.id).map((x, i) => ({
+    const comingSoon = l.status !== "published";
+    const lessons = comingSoon ? [] : ls.filter((x) => x.levelId === l.id).map((x, i) => ({
       id: x.id, i, title: x.title, mins: x.mins, module: x.module, lab: x.lab, labConfig: x.labConfig,
+      habit: x.habit, outcome: x.outcome, missionId: x.missionId,
       done: doneSet.has(x.id), open: paid || (l.code === "L1" && i < FREE_LESSONS),
     }));
     const cert = certs.find((c) => c.levelCode === l.code);
-    return { code: l.code as LevelCode, n: l.n, name: l.name, cert: l.cert, lessons, passed: !!cert, verifyCode: cert?.verifyCode ?? null };
+    return { code: l.code as LevelCode, n: l.n, name: l.name, cert: l.cert, lessons, comingSoon, passed: !!cert, verifyCode: cert?.verifyCode ?? null };
   });
 }
 
 export async function lessonFor(userId: string, lessonId: string, paid: boolean) {
   const db = await getDb();
   const [l] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
-  if (!l) return null;
+  if (!l || l.status !== "published") return null;
   const [lvl] = await db.select().from(schema.levels).where(eq(schema.levels.id, l.levelId));
+  if (!lvl || lvl.status !== "published") return null;
   const open = paid || (lvl.code === "L1" && l.order < FREE_LESSONS);
   if (!open) return { locked: true as const, level: lvl.code };
   const segs = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, l.id));
@@ -33,10 +36,10 @@ export async function lessonFor(userId: string, lessonId: string, paid: boolean)
     .from(schema.questions).where(and(eq(schema.questions.lessonId, l.id), eq(schema.questions.status, "published")));
   const vids = segs.length ? await db.select().from(schema.videos).where(inArray(schema.videos.id, segs.map((s) => s.videoId))) : [];
   const [p] = await db.select().from(schema.progress).where(and(eq(schema.progress.userId, userId), eq(schema.progress.lessonId, l.id)));
-  const siblings = await db.select({ id: schema.lessons.id, order: schema.lessons.order }).from(schema.lessons).where(eq(schema.lessons.levelId, l.levelId)).orderBy(asc(schema.lessons.order));
+  const siblings = await db.select({ id: schema.lessons.id, order: schema.lessons.order }).from(schema.lessons).where(and(eq(schema.lessons.levelId, l.levelId), eq(schema.lessons.status, "published"))).orderBy(asc(schema.lessons.order));
   return {
     locked: false as const,
-    lesson: { id: l.id, title: l.title, mins: l.mins, lab: l.lab, labConfig: l.labConfig, order: l.order, module: l.module },
+    lesson: { id: l.id, title: l.title, mins: l.mins, lab: l.lab, labConfig: l.labConfig, order: l.order, module: l.module, habit: l.habit, outcome: l.outcome, missionId: l.missionId },
     level: { code: lvl.code as LevelCode, n: lvl.n, name: lvl.name, count: siblings.length },
     next: siblings.find((x) => x.order === l.order + 1)?.id ?? null,
     segments: segs.map((s) => ({ id: s.id, startS: s.startS, endS: s.endS, video: vids.find((v) => v.id === s.videoId) ? { source: vids.find((v) => v.id === s.videoId)!.source, url: vids.find((v) => v.id === s.videoId)!.url } : null })),

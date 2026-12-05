@@ -6,7 +6,7 @@
 import { count } from "drizzle-orm";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import * as s from "./schema";
-import { LEVELS, LEVEL_ORDER_BIZ } from "@mafoh/learning/content";
+import { LEVELS, LEVEL_ORDER } from "@mafoh/learning/curriculum";
 import { AGENTS, AGENT_ORDER, TOOLS } from "@mafoh/agents/catalogue";
 
 type DB = PgliteDatabase<typeof s>;
@@ -14,6 +14,7 @@ type DB = PgliteDatabase<typeof s>;
 export const DEFAULT_FLAGS: Record<string, unknown> = {
   "engine.live.wa": false,
   "engine.live.sb": false,
+  "live_ask_ai": false,
   "module.career": false,
   ...Object.fromEntries(AGENT_ORDER.map((k) => [`agent.${k}`, true])),
 };
@@ -28,6 +29,11 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   "ai.daily_spend_cap_kobo": 5_000_000,
   "ai.live_runs_per_month": 30,
   "ai.timeout_ms": 30_000,
+  // Level pass rules and mission leniency (phase 2, part 3). Editable per level in admin.
+  "level.L1.rules": { minStars: 1, challengePass: 3, hintAfter: 2, showMeAfter: 3 },
+  "level.L2.rules": { minStars: 1, challengePass: 3, hintAfter: 2, showMeAfter: 3 },
+  "level.BL3.rules": { minStars: 2, challengePass: 4, hintAfter: 2, showMeAfter: 3 },
+  "level.L4.rules": { minStars: 2, challengePass: 4, hintAfter: 2, showMeAfter: 3 },
   // Harness limits per run (scope correction item 2).
   "run.max_steps": 24,
   "run.max_retries": 2,
@@ -38,20 +44,21 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
 export async function seedBase(db: DB) {
   const [{ n }] = await db.select({ n: count() }).from(s.levels);
   if (n === 0) {
-    for (const [order, code] of LEVEL_ORDER_BIZ.entries()) {
+    for (const [order, code] of LEVEL_ORDER.entries()) {
       const L = LEVELS[code];
-      const [lvl] = await db.insert(s.levels).values({ code, n: L.n, name: L.name, cert: L.cert, order, mode: L.business ? "business" : "both" }).returning();
+      const status = L.draft ? "draft" : "published";
+      const [lvl] = await db.insert(s.levels).values({ code, n: L.n, name: L.name, cert: L.cert, order, mode: L.business ? "business" : "both", status }).returning();
       for (const [i, l] of L.lessons.entries()) {
         const [lesson] = await db.insert(s.lessons).values({
           levelId: lvl.id, order: i, title: l.t, mins: l.mins, module: l.mod ?? null, lab: l.lab,
-          labConfig: { pv: l.pv, sim: l.sim }, status: "published",
+          labConfig: { pv: l.pv, sim: l.sim }, status, habit: l.habit, outcome: l.outcome, videoBrief: l.brief, missionId: l.mission,
         }).returning();
         const [video] = await db.insert(s.videos).values({ source: "placeholder", licence: {} }).returning();
         const endS = l.mins * 60;
         const [seg] = await db.insert(s.videoSegments).values({ lessonId: lesson.id, videoId: video.id, startS: 0, endS }).returning();
         await db.insert(s.questions).values({
           lessonId: lesson.id, segmentId: seg.id, tsS: Math.round(endS * 0.6), text: l.q[0], options: l.q[1], answer: l.q[2],
-          explanation: `The answer is: ${l.q[1][l.q[2]]}`, status: "published",
+          explanation: `The answer is: ${l.q[1][l.q[2]]}`, status,
         });
       }
     }

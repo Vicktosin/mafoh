@@ -94,7 +94,6 @@ async function HomeInner() {
       <h2 style={{ fontSize: 20 }}>Your levels</h2>
       <div className="stack" style={{ gap: 10 }}>
         {s.levels.map((l) => <LevelSummary key={l.code} l={l} />)}
-        <div className="card row between nowrap" style={{ opacity: 0.7 }}><span className="stack" style={{ gap: 0 }}><strong>Level 4 · Business capstone</strong><span className="soft small">Included in your plan when it is released</span></span><Icon name="clock" size={22} /></div>
       </div>
       <div className="rail-mobile stack"><Rail s={s} /></div>
     </Shell>

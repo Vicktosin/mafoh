@@ -74,7 +74,41 @@ queued on the phone, checked by safety, scored, and its results shown inside the
 | M5 Admin and content | Content studio, agent templates, tier and cap settings, API connections, Admin MCP for content, audit | Add a video and questions, publish, see it in the app |
 | M6 Launch check | QA, security review, performance, analytics, production deploy | Full journey on a cheap Android over mobile data |
 
-## Order of work now
+## Phase 2: new curriculum, Level 1 and 2 simulators, public curriculum page (5 December 2026)
+
+Source: `reference/Mafoh_Curriculum_and_Simulators_v1.0.docx` (text copy alongside) plus the Phase 2 prompt. Where they
+differ on pass rules or scoring, the prompt wins (for example Levels 1 and 2 pass on 1 star, not 2).
+Phase 1 tests remain paused until the machine has free memory (STATUS.md); building continues.
+
+1. **Curriculum content.** New Level 1 and 2 lessons and a draft Level 4 (8 lessons), each with habit, outcome,
+   video brief (admin only), mission id. New questions per lesson (placeholder segments until real videos).
+   Habit and outcome on lesson cards and pages; Level 4 "Coming soon, included in your plan" until published;
+   video brief beside the segment editor in admin. Level 3 unchanged (habits assigned: see DECISIONS D17).
+2. **Mission framework** (`packages/missions`). Missions as data in a `missions` table (seeded, edited in admin):
+   snapshot, goal, steps, success rules, scripted responses, star thresholds, Foh hint, worked example, Toolkit items.
+   `mission_attempts` stores every try. A score card in the Mafoh app inside the phone. Toolkit saves automatic.
+3. **Leniency** (`packages/missions/score.ts`). Fuzzy, generous scoring; 1 star passes in Levels 1 and 2; hint after
+   2 tries, "Show me how" after 3, never blocked after that. Level pass rules and every threshold are per-level admin
+   settings. Certificates go through one `levelGate()`.
+4. **Level 1 simulator "AI on your phone".** Ask AI app (original design) with word-by-word replies, send to, saved
+   prompts, attach from Files, business brief and show-guesses switches; learner-driven phone (no agent finger).
+   Scripted rubric scorer picks weak, okay or strong replies built from the learner's own business. Live mode behind
+   `live_ask_ai` (fast model, judge, allowance, scripted fallback). All 12 missions.
+5. **Level 2 simulator "Agent Workshop".** Tiles that unlock by lesson, Run opens the phone (harness, phone queue,
+   finger), Run 1 versus Run 2 in the Mafoh app, chatbot mode, rule builder, memory switch, Control Room with Pause and
+   Correct, attack messages, handoff. All 12 missions, scripted by default, live by per-mission flags.
+6. **Public curriculum page** `/curriculum` (no login): four levels, expandable lessons with outcome and mission,
+   habit tags, "How every lesson works", Check-up call to action and price, SEO, `#level-n` anchors, analytics.
+
+7. **Celebrations and gamification** (founder, 5 December 2026). Tiered celebrations: small (step or task: toast,
+   confetti burst, chime, Foh quick cheer), medium (lesson or mission: stars filling one by one with sounds, confetti,
+   Foh gestures), big (level or certificate: full screen, fanfare, Foh with medal, badge). XP, badges, streak
+   milestones. Sounds made with the Web Audio API (no audio files). Celebration sounds on by default with their own
+   switch; low-data and reduced motion tone everything down.
+
+Order: 1, 6 (small, independent), 2 and 3, 7, 4, 5. A short report after each part.
+
+## Order of work (phase 1, done)
 1. Review and finish the PhonePlayer (its worker was interrupted).
 2. Agent system items 1 to 6, then the builder (M4) on top of it.
 3. Launch screens M2 and M3 alongside.
