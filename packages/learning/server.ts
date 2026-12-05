@@ -1,8 +1,8 @@
 /** Learning module: roadmap, lessons, questions, progress, placement, challenges, certificates (spec 6). */
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { getDb, schema } from "@mafoh/db/client";
-import { FREE_LESSONS, type LevelCode } from "./content";
+import { FREE_LESSONS, PASS_MARK, challengeLessonIndexes, type LevelCode } from "./content";
 
 export async function roadmap(userId: string, paid: boolean) {
   const db = await getDb();
@@ -70,6 +70,53 @@ export async function getPlacement(userId: string) {
   const db = await getDb();
   const [p] = await db.select().from(schema.placements).where(eq(schema.placements.userId, userId));
   return p ?? null;
+}
+
+async function levelLessons(code: LevelCode) {
+  const db = await getDb();
+  const [lvl] = await db.select().from(schema.levels).where(eq(schema.levels.code, code));
+  if (!lvl) return null;
+  const ls = await db.select().from(schema.lessons).where(and(eq(schema.lessons.levelId, lvl.id), eq(schema.lessons.status, "published"))).orderBy(asc(schema.lessons.order));
+  return { lvl, ls };
+}
+
+async function retryWaitLeft(userId: string, code: LevelCode) {
+  const db = await getDb();
+  const { getSetting } = await import("@mafoh/admin/settings");
+  const mins = await getSetting<number>("challenge.retry_wait_minutes");
+  const last = await db.select().from(schema.attempts).where(and(eq(schema.attempts.userId, userId), eq(schema.attempts.challengeLevel, code))).orderBy(desc(schema.attempts.createdAt)).limit(1);
+  if (!last[0] || last[0].correct) return 0;
+  return Math.max(0, last[0].createdAt.getTime() + mins * 60_000 - Date.now());
+}
+
+/** Challenge questions (answers hidden). Opens when every lesson in the level is done (spec 6.2). */
+export async function challengeFor(userId: string, code: LevelCode, paid: boolean) {
+  const L = await levelLessons(code);
+  if (!L) return { error: "Unknown level." };
+  if (!paid && code !== "L1") return { error: "locked" as const };
+  const db = await getDb();
+  const done = await db.select().from(schema.progress).where(and(eq(schema.progress.userId, userId), isNotNull(schema.progress.doneAt)));
+  const doneSet = new Set(done.map((d) => d.lessonId));
+  if (!L.ls.every((l) => doneSet.has(l.id))) return { error: "lessons" as const };
+  const waitMs = await retryWaitLeft(userId, code);
+  if (waitMs > 0) return { error: "wait" as const, waitMs };
+  const picks = challengeLessonIndexes(L.ls.length).map((i) => L.ls[i]);
+  const qs = await db.select().from(schema.questions).where(and(inArray(schema.questions.lessonId, picks.map((p) => p.id)), eq(schema.questions.status, "published")));
+  const chosen = picks.map((p) => qs.find((q) => q.lessonId === p.id)).filter((q): q is NonNullable<typeof q> => !!q);
+  return { level: { code, n: L.lvl.n, name: L.lvl.name }, questions: chosen.map((q, j) => ({ id: q.id, text: q.text, options: q.options.map((o, k) => ({ k, o })).sort((a, b) => ((a.k + j + 1) % q.options.length) - ((b.k + j + 1) % q.options.length)) })) };
+}
+
+export async function submitChallenge(userId: string, code: LevelCode, answers: { id: string; a: number }[], paid: boolean) {
+  const open = await challengeFor(userId, code, paid);
+  if ("error" in open) return open;
+  const db = await getDb();
+  const ids = open.questions.map((q) => q.id);
+  const qs = await db.select().from(schema.questions).where(inArray(schema.questions.id, ids));
+  const score = ids.filter((id) => { const q = qs.find((x) => x.id === id); const a = answers.find((x) => x.id === id); return q && a && q.answer === a.a; }).length;
+  const pass = score >= PASS_MARK;
+  await db.insert(schema.attempts).values({ userId, challengeLevel: code, answer: answers, correct: pass, score });
+  const cert = pass ? await issueCertificate(userId, code) : null;
+  return { score, total: ids.length, pass, verifyCode: cert?.verifyCode ?? null };
 }
 
 export async function issueCertificate(userId: string, levelCode: LevelCode) {
