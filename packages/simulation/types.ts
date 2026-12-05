@@ -5,7 +5,7 @@
 
 export type AppId =
   | "chats" | "social" | "phone" | "sms" | "mail" | "web" | "calendar" | "bank"
-  | "stock" | "team" | "customers" | "records" | "studio" | "mafoh";
+  | "stock" | "team" | "customers" | "records" | "studio" | "askai" | "mafoh";
 
 export interface Post {
   type: string;

@@ -19,7 +19,7 @@ export const users = pgTable("users", {
   refCode: text("ref_code").unique().$defaultFn(() => Math.random().toString(36).slice(2, 8)),
   goal: text("goal"),
   locale: text("locale").notNull().default("en-NG"),
-  prefs: jsonb("prefs").$type<{ theme?: "light" | "dark"; lowdata?: boolean; sound?: boolean; notif?: boolean }>().notNull().default({}),
+  prefs: jsonb("prefs").$type<{ theme?: "light" | "dark"; lowdata?: boolean; sound?: boolean; notif?: boolean; cheers?: boolean }>().notNull().default({}),
   createdAt: created(),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });

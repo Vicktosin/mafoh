@@ -21,7 +21,7 @@ export async function saveProfileAction(raw: unknown) {
 
 export async function savePrefsAction(raw: unknown) {
   const s = await getSession();
-  const p = z.object({ theme: z.enum(["light", "dark"]).optional(), lowdata: z.boolean().optional(), sound: z.boolean().optional(), notif: z.boolean().optional() }).safeParse(raw);
+  const p = z.object({ theme: z.enum(["light", "dark"]).optional(), lowdata: z.boolean().optional(), sound: z.boolean().optional(), notif: z.boolean().optional(), cheers: z.boolean().optional() }).safeParse(raw);
   if (!s || !p.success) return { ok: false };
   await updateUser(s.uid, { prefs: p.data });
   return { ok: true };

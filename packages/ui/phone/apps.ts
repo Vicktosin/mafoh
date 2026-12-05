@@ -18,6 +18,7 @@ export const APPS: PhoneApp[] = [
   { id: "team", name: "My team", bg: G("#CBBEFF", "#8A73F0"), svg: '<circle cx="8.6" cy="8.6" r="3.1" fill="#fff"/><circle cx="16.2" cy="9.6" r="2.5" fill="#fff" opacity=".85"/><path d="M2.8 19.4c.6-3.6 3-5.6 5.8-5.6s5.2 2 5.8 5.6z" fill="#fff"/><path d="M14.6 14.1c2.7-.4 5.2 1.2 5.9 4.6h-5.1c-.2-1.8-.5-3.3-.8-4.6z" fill="#fff" opacity=".85"/>' },
   { id: "customers", name: "Customers", bg: G("#FFA48F", "#FF6A4D"), svg: '<rect x="4" y="3.6" width="16" height="17" rx="2.4" fill="#fff"/><circle cx="12" cy="9.6" r="2.8" fill="#FF6A4D"/><path d="M7.2 17c.5-2.6 2.4-3.9 4.8-3.9s4.3 1.3 4.8 3.9z" fill="#FF6A4D"/><rect x="2.6" y="7" width="2.6" height="1.6" rx=".8" fill="#FFD6CC"/><rect x="2.6" y="11" width="2.6" height="1.6" rx=".8" fill="#FFD6CC"/><rect x="2.6" y="15" width="2.6" height="1.6" rx=".8" fill="#FFD6CC"/>' },
   { id: "records", name: "Files", bg: G("#3A3C6E", "#15162E"), svg: '<path d="M3.6 7.2a1.6 1.6 0 0 1 1.6-1.6h4.4l1.8 1.8h7.4a1.6 1.6 0 0 1 1.6 1.6v8.6a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z" fill="#FFC53D"/><path d="M3.6 10.2h16.8v7.4a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z" fill="#FFD866"/><rect x="7" y="12.4" width="7" height="1.4" rx=".7" fill="#B98000"/>' },
+  { id: "askai", name: "Ask AI", bg: G("#C9BCFF", "#6C55E0"), svg: '<path d="M5 5.5h14a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-6.2L8.6 20v-3H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2z" fill="#fff"/><path d="M12 7.6l.95 2.25 2.25.95-2.25.95L12 14l-.95-2.25-2.25-.95 2.25-.95z" fill="#6C55E0"/><circle cx="16.4" cy="9" r=".9" fill="#FF8A70"/>' },
   { id: "studio", name: "Studio", bg: "linear-gradient(180deg,#2B2D5E,#0E0F24)", svg: '<path d="M12 3.2l1.7 4.4 4.4 1.7-4.4 1.7L12 15.4l-1.7-4.4L5.9 9.3l4.4-1.7z" fill="#FFC53D"/><path d="M18 13.6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#FF8A70"/><path d="M6.2 15l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#B9A7FF"/>' },
   { id: "mafoh", name: "Mafoh", bg: G("#FF7A5C", "#E8401F"), svg: '<rect x="3.6" y="8.2" width="16.8" height="7.6" rx="3.8" fill="#FFF6EE"/><circle cx="16.3" cy="12" r="2.6" fill="#FF5B3A"/>' },
 ];
@@ -33,7 +34,7 @@ const N_APPMAP: Record<string, AppId> = {
   Doochat: "chats", Chats: "chats", "Dum bank": "bank", Bank: "bank", "Social media": "social", Social: "social",
   Inbox: "mail", "Yu mail": "mail", Mail: "mail", Web: "web", Browser: "web", Calendar: "calendar", Text: "sms",
   Messages: "sms", "My team": "team", Team: "team", Store: "stock", Stock: "stock", Files: "records", Records: "records",
-  Calls: "phone", Phone: "phone", Mafoh: "mafoh", Studio: "studio",
+  Calls: "phone", Phone: "phone", Mafoh: "mafoh", Studio: "studio", "Ask AI": "askai",
 };
 export const appKey = (name: string): AppId => N_APPMAP[name] ?? "mafoh";
 

@@ -3,6 +3,32 @@ import { Foh, Icon } from "@mafoh/ui";
 import { naira } from "@mafoh/shared/format";
 import type { LearnerSummary } from "../lib/learner";
 import { GuideHint } from "./guide";
+import { BADGES } from "@mafoh/engagement/rewards";
+
+/** Rank, XP towards the next rank and badges (phase 2, part 7). `full` lists every badge, earned ones in colour. */
+export function XpCard({ s, full = false }: { s: LearnerSummary; full?: boolean }) {
+  const pct = Math.min(100, Math.round((s.xp.rank.into / 150) * 100));
+  const got = new Set(s.badges.map((b) => b.id));
+  const list = full ? Object.entries(BADGES).map(([id, b]) => ({ id, ...b })) : s.badges.slice(-4);
+  return (
+    <div className="card stack" style={{ gap: 10 }}>
+      <div className="row between nowrap"><span className="stack" style={{ gap: 0 }}><span className="over">Your rank</span><strong style={{ fontSize: 18 }}>{s.xp.rank.name}</strong></span><span className="chip mint">{s.xp.total} XP</span></div>
+      <div className="track thin mint" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to your next rank"><b style={{ width: `${pct}%` }} /></div>
+      <span className="soft small">{s.xp.rank.n < 7 ? `${s.xp.rank.next - s.xp.total} XP to your next rank. Missions with more stars earn more.` : "You reached the top rank."}</span>
+      {list.length > 0 && (
+        <div className="xp-badges">
+          {list.map((b) => (
+            <span key={b.id} className={`xp-badge${got.has(b.id) ? "" : " off"}`} title={b.text}>
+              <span className="cb-medal" aria-hidden="true"><Icon name="check" size={14} /></span>
+              <span className="stack" style={{ gap: 0 }}><strong className="small">{b.title}</strong>{full && <span className="soft small">{got.has(b.id) ? b.text : `To earn: ${b.text.charAt(0).toLowerCase()}${b.text.slice(1)}`}</span>}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {!full && !list.length && <span className="soft small">Pass your first mission to earn your first badge.</span>}
+    </div>
+  );
+}
 
 /** Desktop rail and its mobile copy (prototype railHtml). */
 export function Rail({ s }: { s: LearnerSummary }) {
@@ -19,6 +45,7 @@ export function Rail({ s }: { s: LearnerSummary }) {
         <h3 style={{ fontSize: 20 }}>{done} lessons done</h3>
         <div className="bars" aria-hidden="true">{s.levels.map((l) => <i key={l.code} style={{ height: `${Math.max(6, Math.round((l.lessons.filter((x) => x.done).length / Math.max(1, l.lessons.length)) * 100))}%` }} className={l.lessons.some((x) => x.done) ? "" : "z"} />)}</div>
       </div>
+      <XpCard s={s} />
       <Link className="card stack" href="/share/invite" style={{ background: "var(--sun-soft)", borderColor: "transparent", textDecoration: "none" }}>
         <strong>Bring a business owner</strong>
         <span className="soft small">They get {naira(1000)} off. You get free simulator runs.</span>

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 
-export interface Prefs { theme?: "light" | "dark"; lowdata?: boolean; sound?: boolean; notif?: boolean }
+/** `cheers`: celebration sounds (on unless switched off). `sound`: call audio and other sound effects (off by default). */
+export interface Prefs { theme?: "light" | "dark"; lowdata?: boolean; sound?: boolean; notif?: boolean; cheers?: boolean }
 const KEY = "mafoh-prefs";
 
 export function readPrefs(): Prefs {

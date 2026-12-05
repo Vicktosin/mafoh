@@ -35,6 +35,7 @@ async function HomeInner() {
         <div className="row">
           <span className="chip sun"><Icon name="flame" /> {s.streak.days}-day streak</span>
           <span className="chip mint">+{(s.streak.minutesSaved / 60).toFixed(1)} hrs saved</span>
+          <span className="chip lilac">{s.xp.rank.name} · {s.xp.total} XP</span>
           <ThemeButton />
         </div>
       </div>

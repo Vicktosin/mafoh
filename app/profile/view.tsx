@@ -47,6 +47,7 @@ export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs
 
       <div className="card stack" style={{ gap: 0 }}>
         <label className="toggle"><span>Dark mode</span><input type="checkbox" checked={prefs.theme === "dark"} onChange={(e) => pref({ theme: e.target.checked ? "dark" : "light" })} /></label>
+        <label className="toggle"><span>Celebration sounds</span><input type="checkbox" checked={prefs.cheers !== false} onChange={(e) => pref({ cheers: e.target.checked })} /></label>
         <label className="toggle"><span>Sound effects and call audio</span><input type="checkbox" checked={!!prefs.sound} onChange={(e) => pref({ sound: e.target.checked })} /></label>
         <label className="toggle"><span>Low-data mode (no animations)</span><input type="checkbox" checked={!!prefs.lowdata} onChange={(e) => { pref({ lowdata: e.target.checked }); track("low_data_toggled", { on: e.target.checked }); }} /></label>
         <label className="toggle"><span>Reminders in the app</span><input type="checkbox" checked={prefs.notif !== false} onChange={(e) => pref({ notif: e.target.checked })} /></label>

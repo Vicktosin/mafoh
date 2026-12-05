@@ -3,19 +3,24 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Foh, Icon } from "@mafoh/ui";
-import { Confetti } from "@mafoh/ui/confetti";
 import { naira } from "@mafoh/shared/format";
 import { BUSINESS_SAMPLES } from "@mafoh/funnel/content";
 import { HUNT, PCHIPS, PRACTISE, PROMPTS, SIMTASK, SORTS, XRAY, type SortKey } from "@mafoh/learning/content";
 import { answerAction, finishLessonAction, progressAction } from "../../actions/learn";
+import { Celebration } from "@mafoh/ui/celebrate";
+import type { MissionView } from "@mafoh/missions/server";
+import type { MissionResult } from "@mafoh/missions/types";
+import type { PhoneBusiness } from "@mafoh/ui/phone/pieces";
+import { MissionStage } from "./mission";
 
 const STEPN = ["Learn", "Remember", "Practise", "Lab", "Simulate"];
+const STEPM = ["Learn", "Remember", "Mission"];
 interface LessonInfo { id: string; title: string; mins: number; lab: string; order: number; level: string; levelN: number; count: number; next: string | null; habit?: string | null; outcome?: string | null; missionId?: string | null }
 interface Seg { id: string; startS: number; endS: number; video: { source: string; url: string | null } | null }
 interface Q { id: string; text: string; options: string[]; tsS: number }
 
 const Feedback = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (
-  <div className={`feedback ${ok ? "" : "warn"}`}><Foh mood={ok ? "cheering" : "thinking"} size={40} /><span>{children}</span></div>
+  <div className={`feedback ${ok ? "" : "warn"}`}><Foh mood={ok ? "cheering" : "reassuring"} size={40} /><span>{children}</span></div>
 );
 const Chip = ({ t }: { t: string }) => <span className="chip lilac" style={{ alignSelf: "flex-start" }}>{t}</span>;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -92,6 +97,7 @@ export function LessonPlayer(p: {
   progress: { step: number; videoPosS: number; done: boolean }; biz: { name: string; type: number };
   opps: { id: string; title: string; impact: string; effort: string }[]; timeAnswers: number[]; timeOther: string;
   ran: Record<string, { score: number }>; agentTitles: Record<string, { title: string; short: string }>;
+  mission?: MissionView | null; phoneBiz?: PhoneBusiness | null;
 }) {
   const router = useRouter();
   const { lesson: l } = p;
@@ -103,7 +109,8 @@ export function LessonPlayer(p: {
   const [lab, setLab] = useState<Record<string, unknown>>({});
   const [practise, setPractise] = useState<number | null>(null);
   const [simt, setSimt] = useState(false);
-  const [done, setDone] = useState<{ next: string | null } | null>(null);
+  const [done, setDone] = useState<{ next: string | null; xp?: MissionResult["xp"]; level?: MissionResult["levelDone"]; stars?: number } | null>(null);
+  const isMission = l.lab === "mission" && !!p.mission && !!p.phoneBiz;
 
   const prod = BUSINESS_SAMPLES[p.biz.type]?.prod ?? "your best-selling item";
   const fill = (s: string) => s.replace(/\{biz\}/g, p.biz.name).replace(/\{prod\}/g, prod).replace(/\{Prod\}/g, prod.charAt(0).toUpperCase() + prod.slice(1));
@@ -153,6 +160,13 @@ export function LessonPlayer(p: {
         </>
       );
     }
+  } else if (step >= 2 && isMission) {
+    body = (
+      <MissionStage v={p.mission!} biz={p.phoneBiz!} onFinish={async (r) => {
+        const x = await finishLessonAction(l.id, r ? Math.min(60, 10 + r.stars * 10) : 0);
+        if ("ok" in x) setDone({ next: x.next ?? null, xp: x.xp ?? r?.xp, level: r?.levelDone ?? x.levelDone ?? null, stars: r?.stars });
+      }} />
+    );
   } else if (step === 2) {
     if (l.level === "L2") body = <Sorter k="flow" label="Practise" onDone={() => go(3)} />;
     else {
@@ -307,22 +321,18 @@ export function LessonPlayer(p: {
           {l.outcome && <p className="soft" style={{ margin: 0 }}><strong style={{ color: "var(--fg)" }}>You will be able to:</strong> {l.outcome}</p>}
         </div>
       )}
-      <div className="steps" aria-label="Lesson steps">{STEPN.map((s, j) => <span key={s} className={j < step ? "done" : j === step ? "now" : ""}>{j < step ? "Done" : s}</span>)}</div>
+      <div className="steps" aria-label="Lesson steps">{(isMission ? STEPM : STEPN).map((s, j) => <span key={s} className={j < step ? "done" : j === step ? "now" : ""}>{j < step ? "Done" : s}</span>)}</div>
       <div className="card stack" style={{ gap: 14 }}>{body}</div>
-      {done && (
-        <div className="overlay" role="dialog" aria-modal="true" aria-label="Lesson complete">
-          <Confetti />
-          <div className="modal">
-            <Foh mood="cheering" size={110} />
-            <span className="over coral">Lesson complete</span>
-            <h2 style={{ fontSize: 28 }}>Nice work</h2>
-            <div className="stack" style={{ width: "100%", gap: 6, marginTop: 6 }}>
-              {done.next ? <Link className="btn btn-primary btn-block" href={`/lesson/${done.next}`}>Next lesson</Link> : <Link className="btn btn-primary btn-block" href={`/challenge/${l.level}`}>Take the Level {l.levelN} challenge</Link>}
-              <Link className="btn btn-ghost btn-block" href={`/level/${l.level}`}>Back to Level {l.levelN}</Link>
-            </div>
-          </div>
-        </div>
-      )}
+      {done && (done.level ? (
+        <Celebration tier="big" title={`Level ${l.levelN} complete`} sub="You passed every mission and the challenge. Your certificate is ready" xp={done.xp ?? undefined}
+          actions={<><Link className="btn btn-primary btn-block" href={`/cert/${l.level}`}>See my certificate</Link><Link className="btn btn-ghost btn-block" href="/roadmap">Back to my roadmap</Link></>} />
+      ) : (
+        <Celebration tier="medium" title="Lesson complete" sub={l.outcome ? `You can now ${l.outcome.charAt(0).toLowerCase()}${l.outcome.slice(1).replace(/\.$/, "")}` : "Nice work"} stars={done.stars} xp={done.xp ?? undefined}
+          actions={<>
+            {done.next ? <Link className="btn btn-primary btn-block" href={`/lesson/${done.next}`}>Next lesson</Link> : <Link className="btn btn-primary btn-block" href={`/challenge/${l.level}`}>Take the Level {l.levelN} challenge</Link>}
+            <Link className="btn btn-ghost btn-block" href={`/level/${l.level}`}>Back to Level {l.levelN}</Link>
+          </>} />
+      ))}
     </>
   );
 }

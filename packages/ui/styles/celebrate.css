@@ -1,0 +1,26 @@
+/* Celebrations (phase 2, part 7) */
+.cb-toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:420;display:flex;align-items:center;gap:10px;background:var(--surface);color:var(--fg);border:2px solid var(--mint);border-radius:999px;padding:6px 16px 6px 8px;box-shadow:0 10px 30px rgba(26,27,58,.25);animation:cbDrop .5s cubic-bezier(.2,1.4,.4,1);cursor:pointer;max-width:calc(100vw - 32px)}
+@keyframes cbDrop{from{transform:translate(-50%,-140%)}to{transform:translate(-50%,0)}}
+.cb-card{overflow:hidden}
+.cb-card.big{background:linear-gradient(180deg,#1A1B3A,#3C2E8A);color:#FFF6EE;max-width:520px}
+.cb-card.big .soft{color:#D8D3F5}
+.cb-card.big h2{color:#fff}
+.cb-rays{position:absolute;inset:-40%;background:repeating-conic-gradient(rgba(255,197,61,.16) 0 10deg,transparent 10deg 20deg);animation:cbSpin 14s linear infinite;z-index:-1;pointer-events:none}
+.cb-card.big > *{position:relative}
+@keyframes cbSpin{to{transform:rotate(360deg)}}
+.cb-stars{display:flex;gap:6px;justify-content:center}
+.cb-stars svg{fill:var(--line);transition:transform .3s}
+.cb-stars svg.on{fill:#FFC53D;animation:cbStar .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes cbStar{0%{transform:scale(.3) rotate(-30deg)}70%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1)}}
+.cb-badge{display:flex;align-items:center;gap:10px;width:100%;background:var(--sun-soft);color:var(--fg);border-radius:16px;padding:10px 12px;animation:pop .5s .6s both}
+.cb-card.big .cb-badge{background:rgba(255,197,61,.18);color:#FFF6EE}
+.cb-medal{width:34px;height:34px;border-radius:50%;background:#FFC53D;color:#1A1B3A;display:grid;place-items:center;flex:none;box-shadow:0 0 0 4px rgba(255,197,61,.35)}
+.fo-dance{display:inline-flex;animation:foHop .55s cubic-bezier(.2,1.5,.4,1)}
+@keyframes foHop{0%{transform:translateY(8px) scale(.9)}60%{transform:translateY(-6px) scale(1.05)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.cb-rays,.fo-dance,.cb-toast{animation:none!important}}
+.lowdata .cb-rays{display:none}
+.xp-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.xp-badge{display:flex;align-items:center;gap:8px;background:var(--sun-soft);border-radius:14px;padding:8px 10px;min-width:0}
+.xp-badge .cb-medal{width:26px;height:26px;box-shadow:0 0 0 3px rgba(255,197,61,.3)}
+.xp-badge.off{background:var(--line);opacity:.7}
+.xp-badge.off .cb-medal{background:var(--surface);color:var(--fg-soft)}

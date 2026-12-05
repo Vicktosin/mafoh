@@ -3,9 +3,13 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@mafoh/identity/session";
 import { hasBusinessPlan } from "@mafoh/billing/server";
-import { PLACE, scorePlacement, type LevelCode } from "@mafoh/learning/content";
+import { PLACE, scorePlacement, LEVELS, type LevelCode } from "@mafoh/learning/content";
 import { answerQuestion, lessonFor, saveProgress, savePlacement, getPlacement, challengeFor, submitChallenge } from "@mafoh/learning/server";
 import { touchStreak, addToolkit } from "@mafoh/engagement/server";
+import { awardXp } from "@mafoh/engagement/rewards";
+import { allBests, progressOf, recordLessonMission, levelRules } from "@mafoh/missions/server";
+import { runStats } from "@mafoh/harness/service";
+import { levelGate } from "@mafoh/learning/server";
 
 const Code = z.enum(["L1", "L2", "BL3"]);
 
@@ -54,12 +58,34 @@ export async function finishLessonAction(lessonId: unknown, minutesSaved: unknow
   if (!s || !p.success) return { error: "Invalid." };
   const l = await lessonFor(s.uid, p.data.lessonId, await hasBusinessPlan(s.uid));
   if (!l || l.locked) return { error: "This lesson is locked." };
+  const missionId = l.lesson.missionId;
+  // Level 1 and 2: the mission must be passed first (scored on the server in submitMissionAction).
+  if (l.lesson.lab === "mission" && missionId) {
+    const rules = await levelRules(l.level.code);
+    const [pr] = await progressOf(s.uid, [missionId]);
+    if ((pr?.best ?? 0) < rules.minStars) return { error: "Finish the mission first." };
+  }
+  const first = !l.progress.done;
   await saveProgress(s.uid, p.data.lessonId, { step: 5, done: true });
   await touchStreak(s.uid, p.data.minutesSaved);
   if (l.lesson.lab === "prompt") await addToolkit(s.uid, "prompts", "My best prompts", { from: l.lesson.title });
+  // Level 3 and 4 lessons record their mission stars here: simulator labs from the run score, other labs 3 stars.
+  if (missionId && l.lesson.lab !== "mission") {
+    const sim = LEVELS[l.level.code as LevelCode]?.lessons[l.lesson.order]?.sim;
+    const score = sim ? (await runStats(s.uid)).find((r) => r.kind === sim)?.score ?? null : null;
+    const stars = !sim ? 3 : score == null ? 1 : score >= 85 ? 3 : score >= 60 ? 2 : 1;
+    await recordLessonMission(s.uid, missionId, stars);
+  }
+  let levelDone: { code: string; verifyCode: string } | null = null;
+  const extra: string[] = first ? ["first_lesson"] : [];
+  if (first && l.level.code !== "L4") {
+    const gate = await levelGate(s.uid, l.level.code as LevelCode);
+    if (gate.passed && gate.verifyCode) { levelDone = { code: l.level.code, verifyCode: gate.verifyCode }; extra.push(`level_${l.level.code}`); }
+  }
+  const xp = first ? await awardXp(s.uid, 25, `lesson:${l.lesson.id}:once`, extra, await allBests(s.uid)) : null;
   revalidatePath("/home");
   revalidatePath("/roadmap");
-  return { ok: true, next: l.next };
+  return { ok: true as const, next: l.next, xp, levelDone };
 }
 
 export async function challengeQuestionsAction(code: unknown) {

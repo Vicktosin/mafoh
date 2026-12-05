@@ -49,7 +49,7 @@ export async function getLessonAdmin(a: Actor, lessonId: string) {
   return { lesson, segment: segments[0] ?? null, video: videos[0] ?? null, questions, history };
 }
 
-export const LessonInput = z.object({ title: z.string().trim().min(3).max(120), mins: z.number().int().min(1).max(120), module: z.string().max(60).nullable().optional(), lab: z.enum(["myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"]), status: Status.optional() });
+export const LessonInput = z.object({ title: z.string().trim().min(3).max(120), mins: z.number().int().min(1).max(120), module: z.string().max(60).nullable().optional(), lab: z.enum(["mission", "myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"]), status: Status.optional() });
 
 export async function createLesson(a: Actor, levelCode: string, raw: unknown) {
   can(a, ["content_admin", "content_agent"]);
@@ -303,4 +303,36 @@ export async function auditLogPage(a: Actor, page = 0) {
   can(a, []);
   const db = await getDb();
   return db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.at)).limit(50).offset(page * 50);
+}
+
+/* ---------- missions (phase 2) and per-level pass rules ---------- */
+export async function listMissions(a: Actor) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const rows = await db.select().from(schema.missions).orderBy(asc(schema.missions.id));
+  const rules = await db.select().from(schema.settings).where(ilike(schema.settings.key, "level.%.rules"));
+  return { missions: rows, rules: Object.fromEntries(rules.map((r) => [r.key, r.value])) };
+}
+
+const Th = z.tuple([z.number().int().min(0).max(20), z.number().int().min(0).max(20), z.number().int().min(0).max(20)]).refine(([a, b, c]) => a <= b && b <= c, "Stars must go up: 1 star, then 2, then 3.");
+export const MissionInput = z.object({
+  title: z.string().min(3).max(80), goal: z.string().min(10).max(400), steps: z.array(z.string().min(2).max(160)).min(1).max(8),
+  success: z.object({ text: z.string().min(3).max(120), total: z.number().int().min(1).max(20), th: Th }),
+  hint: z.string().min(5).max(400), showMe: z.object({ steps: z.array(z.string().min(2).max(200)).min(1).max(8), example: z.string().max(400).optional() }),
+  responses: z.record(z.string(), z.unknown()), status: Status.optional(),
+});
+
+export async function updateMission(a: Actor, id: string, raw: unknown) {
+  can(a, ["content_admin"]);
+  const p = MissionInput.parse(raw);
+  const db = await getDb();
+  const [before] = await db.select().from(schema.missions).where(eq(schema.missions.id, id));
+  if (!before) throw new AdminError(403, "Unknown mission.");
+  // The content agent works on drafts only: a published mission is what learners are playing right now.
+  if (a.kind === "agent" && before.status === "published") throw new AdminError(403, "The content agent can only edit draft missions.");
+  const { status, ...rest } = p;
+  const config = { ...(before.config as Record<string, unknown>), ...rest };
+  const [after] = await db.update(schema.missions).set({ title: p.title, config, version: before.version + 1, status: statusFor(a, status ?? (before.status as z.infer<typeof Status>)) }).where(eq(schema.missions.id, id)).returning();
+  await audit(a, "update", `mission:${id}`, before, after);
+  return after;
 }

@@ -59,6 +59,8 @@ export async function saveQuestionAction(lessonId: string, input: unknown, qid?:
 export async function deleteQuestionAction(qid: string) { return run(["content_admin"], (a) => api.deleteQuestion(a, qid), "/admin/content"); }
 export async function updateTemplateAction(kind: string, input: unknown) { return run(["content_admin"], (a) => api.updateTemplate(a, kind, input), "/admin/agents"); }
 
+export async function updateMissionAction(id: string, input: unknown) { return run(["content_admin"], (a) => api.updateMission(a, id, input), "/admin/missions"); }
+
 /* ---------- settings (super admin) ---------- */
 export async function setSettingAction(key: string, value: unknown) { return run([], (a) => api.setSetting(a, key, value), "/admin/settings"); }
 export async function setFlagAction(key: string, on: boolean) { return run([], (a) => api.setFlag(a, key, on), "/admin/settings"); }

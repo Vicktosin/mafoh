@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { setLevelStatusAction, createLessonAction, deleteQuestionAction, rollbackLessonAction, saveQuestionAction, setVideoAction, updateLessonAction } from "../../actions/admin";
 
-const LABS = ["myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"];
+const LABS = ["mission", "myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"];
 const Msg = ({ m }: { m: string }) => (m ? <span className="small" role="status" style={{ fontWeight: 600, color: m.startsWith("Saved") ? "var(--mint-ink)" : "var(--error)" }}>{m}</span> : null);
 const useSave = () => {
   const router = useRouter();

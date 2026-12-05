@@ -10,6 +10,8 @@ import { roadmap, getPlacement } from "@mafoh/learning/server";
 import { getGuide, getStreak } from "@mafoh/engagement/server";
 import { userAgents } from "@mafoh/agents/server";
 import { runStats } from "@mafoh/harness/service";
+import { xpTotal, myBadges, rankOf, BADGES } from "@mafoh/engagement/rewards";
+import { levelRules } from "@mafoh/missions/server";
 
 export async function requireLearner() {
   const s = await getSession();
@@ -24,11 +26,14 @@ export interface GuideStep { id: string; t: string; d: string; done: boolean; go
 export async function learnerSummary() {
   const { session, user } = await requireLearner();
   const uid = session.uid;
-  const [paid, biz, files, guide, streak, agents, runs, placement] = await Promise.all([
-    hasBusinessPlan(uid), getBusiness(uid), businessFiles(uid), getGuide(uid), getStreak(uid), userAgents(uid), runStats(uid), getPlacement(uid),
+  const [paid, biz, files, guide, streak, agents, runs, placement, xpN, badgeRows] = await Promise.all([
+    hasBusinessPlan(uid), getBusiness(uid), businessFiles(uid), getGuide(uid), getStreak(uid), userAgents(uid), runStats(uid), getPlacement(uid), xpTotal(uid), myBadges(uid),
   ]);
   const levels = await roadmap(uid, paid);
   const first = levels[0];
+  const need = (await levelRules(first?.code ?? "L1")).challengePass;
+  const xp = { total: xpN, rank: rankOf(xpN) };
+  const badges = badgeRows.filter((b) => BADGES[b.badge]).map((b) => ({ id: b.badge, ...BADGES[b.badge] }));
   const steps: GuideStep[] = [
     { id: "tour", t: "Take the quick tour", d: "See what each page is for, in under a minute.", done: guide.toured, go: "tour", hint: "", routes: [] },
     { id: "data", t: "Bring in your business data", d: "Add your price list, products and customers so everything is about your business.", done: files.length > 0 || !!guide.steps.data, go: "/data", routes: ["data"], hint: "Upload your price list, products or customer list. Skip anything you don't have yet." },
@@ -36,11 +41,11 @@ export async function learnerSummary() {
     { id: "build", t: "Build your first AI agent", d: "Pick a simulator, give your agent instructions, knowledge and tools.", done: agents.length > 0, go: "/sims", routes: ["sims", "build"], hint: "Pick any agent below. Your guide suggests the customer reply agent: it saves the most time." },
     { id: "watch", t: "Give it a task and watch it work", d: "Your phone opens and you watch the agent do the job, then the results.", done: runs.length > 0, go: "/sims", routes: ["sims", "build"], hint: "Open the agent you built, go to Task and pick one. Then watch your phone." },
     { id: "live", t: "Switch your agent on", d: "Let it keep working on your business in the simulation.", done: agents.some((a) => a.live), go: "/sims", routes: ["sims", "build"], hint: "On the Results step, tap Switch it on." },
-    { id: "pass", t: `Pass the Level ${first?.n ?? 1} challenge`, d: "5 questions. Pass with 4 or more to earn your first certificate.", done: !!first?.passed, go: "/roadmap", routes: ["roadmap", "challenge", "level"], hint: "Finish the lessons in this level, then take its challenge." },
+    { id: "pass", t: `Pass the Level ${first?.n ?? 1} challenge`, d: `Pass every mission, then get ${need} of 5 in the challenge to earn your first certificate.`, done: !!first?.passed, go: "/roadmap", routes: ["roadmap", "challenge", "level"], hint: "Finish the lessons in this level, then take its challenge." },
     { id: "all", t: "Finish every level", d: "Then you can take your agents into your real business.", done: levels.filter((l) => !l.comingSoon).every((l) => l.passed), go: "/roadmap", routes: ["roadmap"], hint: "Keep going level by level. Each one ends with a challenge and a certificate." },
   ];
   const start = placement?.chosen ?? "L1";
-  return { uid, user, paid, biz, files, guide, streak, agents, runs, levels, steps, start };
+  return { uid, user, paid, biz, files, guide, streak, agents, runs, levels, steps, start, xp, badges };
 }
 
 export type LearnerSummary = Awaited<ReturnType<typeof learnerSummary>>;

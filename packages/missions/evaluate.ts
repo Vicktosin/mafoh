@@ -15,7 +15,6 @@ export interface Evaluated {
 }
 interface Ctx { vars: BizVars; products: string[]; world: { bizName: string; items: { n: string; p: number }[] } }
 
-const pick = (ok: boolean, good: string, soft: string) => (ok ? good : soft);
 const PROMPT = z.string().max(2000);
 
 export function evaluate(def: MissionDef, raw: unknown, ctx: Ctx): Evaluated {

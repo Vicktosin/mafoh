@@ -14,6 +14,9 @@ import { addToolkit, touchStreak } from "@mafoh/engagement/server";
 import { awardXp } from "@mafoh/engagement/rewards";
 import type { MissionResult } from "@mafoh/missions/types";
 import type { LevelCode } from "@mafoh/learning/curriculum";
+import { getFlag } from "@mafoh/admin/settings";
+import { ai, liveCapable, textOf } from "@mafoh/ai";
+import { findPrivateData } from "@mafoh/missions/rubric";
 
 const Id = z.string().regex(/^L[1-4]-\d{2}$/);
 
@@ -63,4 +66,32 @@ export async function showMeAction(missionId: unknown) {
   if (!(await getMission(id.data))) return { error: "Unknown mission." };
   await markShownHow(s.uid, id.data);
   return { ok: true };
+}
+
+/**
+ * Live Ask AI (flag live_ask_ai): one short reply from the fast model, inside the learner's daily allowance.
+ * Anything that looks private is never sent out. Any failure returns { live: false } and the browser keeps the
+ * scripted reply, so the mission always works without a key.
+ */
+export async function askAiAction(missionId: unknown, prompt: unknown): Promise<{ live: true; text: string } | { live: false }> {
+  const s = await getSession();
+  const id = Id.safeParse(missionId), p = z.string().min(2).max(2000).safeParse(prompt);
+  if (!s || !id.success || !p.success) return { live: false };
+  try {
+    if (!(await getFlag("live_ask_ai")) || !(await liveCapable()) || findPrivateData(p.data)) return { live: false };
+    if (!(await lessonOpen(s.uid, id.data))) return { live: false };
+    const w = await worldFor(s.uid);
+    const facts = `Business: ${w.bizName}. Prices: ${w.items.slice(0, 8).map((i) => `${i.n} ${i.p} naira`).join("; ")}. Hours: ${w.hours}. Delivery: ${w.delivery}.`;
+    const r = await ai.call({
+      purpose: "persona", userId: s.uid,
+      request: {
+        system: `You are Ask AI, a helpful writing assistant on a Nigerian small business owner's phone. Reply with only the text they asked for, in plain English, under 70 words, no emoji. Use only these facts and never invent prices or promises: ${facts}`,
+        messages: [{ role: "user", content: [{ type: "text", text: p.data }] }], maxTokens: 220, temperature: 0.4,
+      },
+    });
+    const text = textOf(r).trim();
+    return text ? { live: true, text } : { live: false };
+  } catch {
+    return { live: false };
+  }
 }

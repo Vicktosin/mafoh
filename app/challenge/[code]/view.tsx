@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Foh } from "@mafoh/ui";
-import { Confetti } from "@mafoh/ui/confetti";
+import { Celebration } from "@mafoh/ui/celebrate";
 import { submitChallengeAction } from "../../actions/learn";
 
 interface CQ { id: string; text: string; options: { k: number; o: string }[] }
@@ -14,40 +14,37 @@ const PRAISE: Record<string, string> = {
   BL3: "You tested AI on your own business before touching a thing. That is how it is done.",
 };
 
-export function ChallengeView({ code, n, name, cert, questions }: { code: string; n: number; name: string; cert: string; questions: CQ[] }) {
+export function ChallengeView({ code, n, cert, questions }: { code: string; n: number; name: string; cert: string; questions: CQ[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [ans, setAns] = useState<{ id: string; a: number }[]>([]);
-  const [res, setRes] = useState<{ score: number; total: number; pass: boolean } | null>(null);
+  const [res, setRes] = useState<{ score: number; total: number; pass: boolean; need: number; verifyCode: string | null; missionsLeft: string[] } | null>(null);
   const [err, setErr] = useState("");
 
   if (res) {
     const nx = NEXT[code];
+    const certified = res.pass && !!res.verifyCode;
+    const left = res.missionsLeft.map((id) => Number(id.split("-")[1])).filter(Boolean);
+    const lessons = left.length === 1 ? `lesson ${left[0]}` : `lessons ${left.slice(0, -1).join(", ")} and ${left[left.length - 1]}`;
     return (
       <>
         <div className="card stack" style={{ alignItems: "center", textAlign: "center", gap: 12 }}>
           <Foh mood={res.pass ? "proud" : "reassuring"} size={110} />
           <span className="over coral">Level {n} challenge</span>
           <h1 style={{ fontSize: 32 }}>{res.score} of {res.total}</h1>
-          <p className="soft">{res.pass ? "You passed. Your certificate is ready." : "So close. You need 4 of 5. Have another look at the lessons and try again after a short break."}</p>
-          {!res.pass && <Link className="btn btn-ghost" href={`/level/${code}`}>Back to the lessons</Link>}
+          <p className="soft">{certified ? "You passed. Your certificate is ready."
+            : res.pass ? `You passed the challenge. Finish the mission in ${lessons} to get your certificate.`
+            : `Nice effort. You need ${res.need} of ${res.total}. Have another look at the lessons and try again after a short break.`}</p>
+          {!certified && <Link className={`btn ${res.pass ? "btn-primary" : "btn-ghost"}`} href={`/level/${code}`}>{res.pass ? "Go to my missions" : "Back to the lessons"}</Link>}
         </div>
-        {res.pass && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="Level complete">
-            <Confetti />
-            <div className="modal">
-              <Foh mood="proud" size={120} />
-              <span className="over coral">Level {n} complete</span>
-              <h1 style={{ fontSize: 40 }}>{name}</h1>
-              <div className="result"><div style={{ fontSize: 13, fontWeight: 600 }}>Certificate earned</div><div className="disp" style={{ fontSize: 24 }}>{cert}</div></div>
-              <p className="soft" style={{ fontSize: 16 }}>{PRAISE[code]}</p>
-              <div className="stack" style={{ width: "100%", gap: 6, marginTop: 6 }}>
-                <Link className="btn btn-primary btn-block" href={`/cert/${code}`}>See my certificate</Link>
-                <Link className="btn btn-secondary btn-block" href={`/share/${code}`}>Share it</Link>
-                {nx ? <Link className="btn btn-ghost btn-block" href={`/level/${nx[0]}`}>Want to go further? Level {nx[1]}</Link> : <Link className="btn btn-ghost btn-block" href="/home">Back home</Link>}
-              </div>
-            </div>
-          </div>
+        {certified && (
+          <Celebration tier="big" title={`Level ${n} complete`} sub={PRAISE[code]}
+            actions={<>
+              <div className="result" style={{ width: "100%" }}><div style={{ fontSize: 13, fontWeight: 600 }}>Certificate earned</div><div className="disp" style={{ fontSize: 22 }}>{cert}</div></div>
+              <Link className="btn btn-primary btn-block" href={`/cert/${code}`}>See my certificate</Link>
+              <Link className="btn btn-secondary btn-block" href={`/share/${code}`}>Share it</Link>
+              {nx ? <Link className="btn btn-ghost btn-block" href={`/level/${nx[0]}`}>Want to go further? Level {nx[1]}</Link> : <Link className="btn btn-ghost btn-block" href="/home">Back home</Link>}
+            </>} />
         )}
       </>
     );

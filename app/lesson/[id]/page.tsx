@@ -10,6 +10,10 @@ import { LEVELS } from "@mafoh/learning/content";
 import { learnerSummary } from "../../lib/learner";
 import { Locked, PageHint } from "../../components/parts";
 import { LessonPlayer } from "./player";
+import { getOrCreateTwin } from "@mafoh/simulation/store";
+import { missionView } from "@mafoh/missions/server";
+import { getFlag } from "@mafoh/admin/settings";
+import { BIZ_TYPES } from "@mafoh/ui/phone/apps";
 
 async function Inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,6 +27,12 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
   const answers = (await latestAnswers(s.uid)) ?? {};
   const levelDef = LEVELS[L.level.code];
   const def = levelDef?.lessons[L.lesson.order];
+  let mission = null, phoneBiz = null;
+  if (L.lesson.lab === "mission" && L.lesson.missionId) {
+    const w = (await getOrCreateTwin(s.uid, async () => ({ bizName: s.biz?.name ?? "Your business", answers }))).state;
+    mission = await missionView(s.uid, L.lesson.missionId, w, await getFlag("live_ask_ai").catch(() => false));
+    phoneBiz = { name: w.bizName, typeLabel: BIZ_TYPES[w.bizType] ?? "Business", items: w.items.map((i) => ({ n: i.n, p: i.p })), hours: w.hours, delivery: w.delivery, volume: w.volume };
+  }
   const ran: Record<string, { score: number }> = {};
   s.runs.forEach((r) => { if (!ran[r.kind]) ran[r.kind] = { score: Math.round(r.score ?? 0) }; });
   return (
@@ -40,6 +50,8 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
         timeAnswers={answers.time ?? []}
         timeOther={answers.timeOther ?? ""}
         ran={ran}
+        mission={mission}
+        phoneBiz={phoneBiz}
         agentTitles={Object.fromEntries(Object.entries(AGENTS).map(([k, a]) => [k, { title: a.title, short: a.short }]))}
       />
     </Shell>
