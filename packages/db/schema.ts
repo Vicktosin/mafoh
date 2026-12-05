@@ -2,7 +2,7 @@
  * Database schema (spec 14.3). Each module owns its tables (see comments); modules must not
  * query another module's tables directly.
  */
-import { pgTable, text, integer, boolean, timestamp, jsonb, primaryKey, index, uniqueIndex, real } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, bigint, boolean, timestamp, jsonb, primaryKey, index, uniqueIndex, real } from "drizzle-orm/pg-core";
 
 const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
 const created = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
@@ -125,7 +125,7 @@ export const twins = pgTable("twins", {
   state: jsonb("state").notNull(),
   startState: jsonb("start_state").notNull(),
   version: integer("version").notNull().default(1),
-  phoneClockMs: integer("phone_clock_ms").notNull().default(0),
+  phoneClockMs: bigint("phone_clock_ms", { mode: "number" }).notNull().default(0),
   updatedAt: created(),
 });
 
@@ -135,8 +135,8 @@ export const phoneQueue = pgTable("phone_queue", {
   twinId: text("twin_id").notNull().references(() => twins.id, { onDelete: "cascade" }),
   seq: integer("seq").notNull(),
   runId: text("run_id").notNull(),
-  startMs: integer("start_ms").notNull(),
-  endMs: integer("end_ms").notNull(),
+  startMs: bigint("start_ms", { mode: "number" }).notNull(),
+  endMs: bigint("end_ms", { mode: "number" }).notNull(),
   action: jsonb("action").notNull(),
 }, (t) => [uniqueIndex("phone_queue_twin_seq").on(t.twinId, t.seq)]);
 

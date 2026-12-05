@@ -264,8 +264,8 @@ CREATE TABLE "phone_queue" (
 	"twin_id" text NOT NULL,
 	"seq" integer NOT NULL,
 	"run_id" text NOT NULL,
-	"start_ms" integer NOT NULL,
-	"end_ms" integer NOT NULL,
+	"start_ms" bigint NOT NULL,
+	"end_ms" bigint NOT NULL,
 	"action" jsonb NOT NULL
 );
 --> statement-breakpoint
@@ -406,7 +406,7 @@ CREATE TABLE "twins" (
 	"state" jsonb NOT NULL,
 	"start_state" jsonb NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
-	"phone_clock_ms" integer DEFAULT 0 NOT NULL,
+	"phone_clock_ms" bigint DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "twins_user_id_unique" UNIQUE("user_id")
 );

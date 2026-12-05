@@ -1,5 +1,5 @@
 {
-  "id": "32ba6d7b-f8bf-4121-a964-f65626ea7062",
+  "id": "9c71e536-d743-410e-8bac-719446165ff2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1830,13 +1830,13 @@
         },
         "start_ms": {
           "name": "start_ms",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
         "end_ms": {
           "name": "end_ms",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true
         },
@@ -2843,7 +2843,7 @@
         },
         "phone_clock_ms": {
           "name": "phone_clock_ms",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
