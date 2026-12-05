@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Foh } from "@mafoh/ui";
@@ -6,7 +7,7 @@ import { hasBusinessPlan } from "@mafoh/billing/server";
 import { getBusiness } from "@mafoh/business/server";
 import { Confetti } from "@mafoh/ui/confetti";
 
-export default async function WelcomeBusiness() {
+async function WelcomeInner() {
   const s = await getSession();
   if (!s) redirect("/login");
   if (!(await hasBusinessPlan(s.uid))) redirect("/pay");
@@ -28,5 +29,13 @@ export default async function WelcomeBusiness() {
       <Link className="btn btn-primary btn-block" href="/data?next=1">Bring in my business data</Link>
       <Link className="btn btn-ghost btn-block" href="/home">Skip for now</Link>
     </div>
+  );
+}
+
+export default function WelcomeBusiness() {
+  return (
+    <Suspense fallback={<div className="ob"><div className="skel" style={{ height: 420, marginTop: 60 }} /></div>}>
+      <WelcomeInner />
+    </Suspense>
   );
 }

@@ -17,6 +17,21 @@ Updated: 4 December 2026
   pay, pay failed, callback, welcome after payment.
 - Learning module server functions (roadmap, lesson, answers, progress, placement, certificates).
 
+- Agent system for launch (scope correction, 5 December 2026), all working with NO AI key:
+  1. Model adapter `packages/ai`: provider-neutral format, tiers fast and strong in settings, retry once then
+     backup, every call recorded with tokens and cost, per-user and daily caps with fallback to scripted mode.
+     Practice provider built in; Anthropic adapter ready for a key. 10 unit tests.
+  2. Harness `packages/harness`: tool loop, allow-list and zod checks, `{ok, data | error, hint}`, limits
+     (steps, 2 retries, cost, time), clean stop reasons, recorder with a why note per step. 28 unit tests.
+  3. Phone driver and one phone queue per business (timeline slots, no overlap).
+  4. Saved business state with "Reset to start" (learner progress untouched).
+  5. Safety checks: code rules plus model check on instructions, replies, posts and image prompts.
+  6. Quality-based seeded results: rule checks plus judge scale the simulated results.
+  - Agent builder `/build/[kind]` (7 steps) with runs and results inside the phone; switch on.
+  - End-to-end smoke test `tests/smoke.mjs`: 20 checks pass against a production build.
+- Production safety: test codes and test payments are refused in production unless a staging server opts in
+  (`ALLOW_TEST_OTP`, `ALLOW_TEST_PAYMENTS`); `/dev` pages are not served in production.
+
 ## In progress
 - M2: business data page, placement screens, app shell and Home with guide.
 

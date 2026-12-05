@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Icon, Logo } from "@mafoh/ui";
@@ -7,7 +8,7 @@ import { hasBusinessPlan } from "@mafoh/billing/server";
 import { getBusiness } from "@mafoh/business/server";
 import { Builder } from "./builder";
 
-export default async function BuildPage({ params }: { params: Promise<{ kind: string }> }) {
+async function BuildInner({ params }: { params: Promise<{ kind: string }> }) {
   const { kind } = await params;
   if (!AGENT_ORDER.includes(kind as AgentKind)) notFound();
   const s = await getSession();
@@ -27,4 +28,12 @@ export default async function BuildPage({ params }: { params: Promise<{ kind: st
   }
   const biz = await getBusiness(s.uid);
   return <Builder kind={kind as AgentKind} bizName={biz?.name ?? "Your business"} bizType={biz?.type ?? 7} />;
+}
+
+export default function BuildPage(props: { params: Promise<{ kind: string }> }) {
+  return (
+    <Suspense fallback={<div className="ob wide"><div className="skel" style={{ height: 420, marginTop: 60 }} /></div>}>
+      <BuildInner {...props} />
+    </Suspense>
+  );
 }

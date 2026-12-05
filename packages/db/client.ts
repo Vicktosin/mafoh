@@ -28,6 +28,7 @@ async function init(): Promise<DB> {
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
     const dir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data/pglite");
+    if (!dir.startsWith("memory://")) (await import("node:fs")).mkdirSync(path.dirname(path.resolve(dir)), { recursive: true });
     const client = new PGlite(dir);
     db = drizzlePglite(client, { schema });
     await migratePglite(db, { migrationsFolder });

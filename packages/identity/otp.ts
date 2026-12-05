@@ -20,7 +20,11 @@ export function normalisePhone(input: string): string | null {
   return d.length === 10 ? `+234${d}` : null;
 }
 
-export const devOtpMode = () => !process.env.TERMII_API_KEY;
+/**
+ * Test codes (any 6 digits) only when no SMS key is set AND we are not in production, unless a staging
+ * server opts in explicitly with ALLOW_TEST_OTP=1. Production without an SMS key refuses to send codes.
+ */
+export const devOtpMode = () => !process.env.TERMII_API_KEY && (process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_OTP === "1");
 
 export async function sendOtp(phone: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const db = await getDb();
@@ -29,6 +33,7 @@ export async function sendOtp(phone: string): Promise<{ ok: true } | { ok: false
   if (recent.length >= MAX_SENDS_PER_HOUR) return { ok: false, error: "Too many codes sent. Please wait an hour and try again." };
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await db.insert(schema.otpCodes).values({ phone, codeHash: hash(phone, code), expiresAt: new Date(Date.now() + TTL_MS) });
+  if (!process.env.TERMII_API_KEY && !devOtpMode()) return { ok: false, error: "Sign-in by SMS is not set up yet. Please try again later." };
   if (devOtpMode()) {
     console.info(`[mafoh dev] OTP for ${phone}: ${code} (any 6 digits are accepted in dev)`);
     return { ok: true };

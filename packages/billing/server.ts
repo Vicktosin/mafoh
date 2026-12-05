@@ -10,7 +10,10 @@ import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "@mafoh/db/client";
 
 export type Product = "biz" | "biz_inst" | "L1" | "L2" | "BL3";
-export const testMode = () => !process.env.PAYSTACK_SECRET_KEY;
+/** Test payments only without a Paystack key AND outside production, unless staging opts in with ALLOW_TEST_PAYMENTS=1. */
+export const testMode = () => !process.env.PAYSTACK_SECRET_KEY && (process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_PAYMENTS === "1");
+/** Payments are possible at all: a live key, or test mode allowed. */
+export const paymentsEnabled = () => !!process.env.PAYSTACK_SECRET_KEY || testMode();
 
 export async function getPrice(product: Product) {
   const db = await getDb();
@@ -24,6 +27,7 @@ export async function paidParts(userId: string, product: Product) {
 }
 
 export async function initPayment(userId: string, email: string | null, product: Product, callbackUrl: string) {
+  if (!paymentsEnabled()) throw new Error("Payments are not set up");
   const price = await getPrice(product);
   if (!price) throw new Error("Unknown product");
   const done = product === "biz_inst" ? (await paidParts(userId, product)).length : 0;
