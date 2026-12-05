@@ -68,3 +68,11 @@ Updated: 4 December 2026
 ## Blocked or at risk
 - Local machine memory: another program (ffmpeg, about 9.5 GB) leaves almost no memory free, so PGlite tests and the
   dev server can crash locally. Not a code problem; re-run when memory is free.
+
+## Phase 2 progress (2026-12-05)
+- Parts 1, 6: done (curriculum content, public /curriculum page).
+- Parts 2, 3: done (mission framework, lenient Level 1 and 2 rules, admin-editable thresholds and per-level rules).
+- Part 4: Level 1 simulator built (learner-held phone, Ask AI app, 12 missions, score card, live Ask AI behind `live_ask_ai`).
+  Not yet checked in a browser: the machine has about 0.1 GB free while the video export runs.
+- Part 7: celebrations, XP, ranks and badges built.
+- Part 5 (Level 2 Agent Workshop): next.
