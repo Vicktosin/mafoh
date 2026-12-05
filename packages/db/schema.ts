@@ -486,6 +486,21 @@ export const streaks = pgTable("streaks", {
   minutesSaved: integer("minutes_saved").notNull().default(0),
 });
 
+/** Gamification (phase 2, part 7): XP earned and badges. */
+export const xpEvents = pgTable("xp_events", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  amount: integer("amount").notNull(),
+  reason: text("reason").notNull(),
+  at: created(),
+}, (t) => [index("xp_user_idx").on(t.userId)]);
+
+export const badges = pgTable("badges", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  badge: text("badge").notNull(),
+  at: created(),
+}, (t) => [primaryKey({ columns: [t.userId, t.badge] })]);
+
 /** Referrals (spec 10.3): the invited owner gets ₦1,000 off; the inviter gets free simulator runs. */
 export const referrals = pgTable("referrals", {
   id: id(),

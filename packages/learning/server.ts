@@ -83,10 +83,30 @@ async function levelLessons(code: LevelCode) {
   return { lvl, ls };
 }
 
+/**
+ * Level pass rule (phase 2, part 3): every mission in the level has at least `minStars` AND the level challenge was
+ * passed with at least `challengePass` of 5. Both numbers are per-level admin settings. Issues the certificate.
+ */
+export async function levelGate(userId: string, code: LevelCode) {
+  const { levelRules, progressOf } = await import("@mafoh/missions/server");
+  const rules = await levelRules(code);
+  const L = await levelLessons(code);
+  if (!L || L.lvl.status !== "published") return { passed: false, missionsLeft: [] as string[], challengeOk: false, verifyCode: null };
+  const ids = L.ls.map((l) => l.missionId).filter((x): x is string => !!x);
+  const prog = await progressOf(userId, ids);
+  const missionsLeft = ids.filter((id) => (prog.find((p) => p.missionId === id)?.best ?? 0) < rules.minStars);
+  const db = await getDb();
+  const tries = await db.select({ score: schema.attempts.score }).from(schema.attempts).where(and(eq(schema.attempts.userId, userId), eq(schema.attempts.challengeLevel, code)));
+  const challengeOk = tries.some((t) => (t.score ?? 0) >= rules.challengePass);
+  if (missionsLeft.length || !challengeOk) return { passed: false, missionsLeft, challengeOk, verifyCode: null };
+  const cert = await issueCertificate(userId, code);
+  return { passed: true, missionsLeft, challengeOk, verifyCode: cert.verifyCode };
+}
+
 async function retryWaitLeft(userId: string, code: LevelCode) {
   const db = await getDb();
-  const { getSetting } = await import("@mafoh/admin/settings");
-  const mins = await getSetting<number>("challenge.retry_wait_minutes");
+  const { levelRules } = await import("@mafoh/missions/server");
+  const mins = (await levelRules(code)).challengeWaitMinutes ?? 10;
   const last = await db.select().from(schema.attempts).where(and(eq(schema.attempts.userId, userId), eq(schema.attempts.challengeLevel, code))).orderBy(desc(schema.attempts.createdAt)).limit(1);
   if (!last[0] || last[0].correct) return 0;
   return Math.max(0, last[0].createdAt.getTime() + mins * 60_000 - Date.now());
@@ -116,10 +136,12 @@ export async function submitChallenge(userId: string, code: LevelCode, answers: 
   const ids = open.questions.map((q) => q.id);
   const qs = await db.select().from(schema.questions).where(inArray(schema.questions.id, ids));
   const score = ids.filter((id) => { const q = qs.find((x) => x.id === id); const a = answers.find((x) => x.id === id); return q && a && q.answer === a.a; }).length;
-  const pass = score >= PASS_MARK;
+  const { levelRules } = await import("@mafoh/missions/server");
+  const need = (await levelRules(code)).challengePass ?? PASS_MARK;
+  const pass = score >= need;
   await db.insert(schema.attempts).values({ userId, challengeLevel: code, answer: answers, correct: pass, score });
-  const cert = pass ? await issueCertificate(userId, code) : null;
-  return { score, total: ids.length, pass, verifyCode: cert?.verifyCode ?? null };
+  const gate = pass ? await levelGate(userId, code) : null;
+  return { score, total: ids.length, pass, need, verifyCode: gate?.verifyCode ?? null, missionsLeft: gate?.missionsLeft ?? [] };
 }
 
 export async function issueCertificate(userId: string, levelCode: LevelCode) {

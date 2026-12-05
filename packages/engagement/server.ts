@@ -63,10 +63,12 @@ export async function referralStats(userId: string) {
   return { invited: rows.length, paid: rows.filter((r) => r.status === "paid").length };
 }
 
+/** Saves (or refreshes) a Toolkit item: one per title, keeping the learner's latest best version. */
 export async function addToolkit(userId: string, kind: string, title: string, body: object = {}) {
   const db = await getDb();
   const cur = await db.select().from(schema.toolkitItems).where(eq(schema.toolkitItems.userId, userId));
-  if (cur.some((c) => c.kind === kind)) return;
+  const same = cur.find((c) => c.title === title);
+  if (same) { await db.update(schema.toolkitItems).set({ body, kind }).where(eq(schema.toolkitItems.id, same.id)); return; }
   await db.insert(schema.toolkitItems).values({ userId, kind, title, body });
 }
 

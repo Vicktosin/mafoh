@@ -89,6 +89,10 @@ export async function seedBase(db: DB) {
     ]);
   }
 
+  // Missions (phase 2): insert any missing ones; admin edits are kept.
+  const { MISSIONS } = await import("@mafoh/missions/registry");
+  if (MISSIONS.length) await db.insert(s.missions).values(MISSIONS.map((m) => ({ id: m.id, levelCode: m.level, type: m.type, title: m.title, config: m as unknown as Record<string, unknown> }))).onConflictDoNothing();
+
   // Insert any missing flags and settings (new keys arrive with new code; existing admin values are kept).
   await db.insert(s.featureFlags).values(Object.entries(DEFAULT_FLAGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
   await db.insert(s.settings).values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
