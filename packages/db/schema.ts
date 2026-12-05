@@ -114,18 +114,31 @@ export const businessFiles = pgTable("business_files", {
   createdAt: created(),
 });
 
-export const simWorlds = pgTable("sim_worlds", {
+/**
+ * The simulated business (decision D12). Owned by the simulation module. `state` changes with runs;
+ * `start_state` is the copy "Reset to start" restores. `phone_clock_ms` is the end of the last phone slot (D8).
+ * The table name is internal only.
+ */
+export const twins = pgTable("twins", {
   id: id(),
-  businessId: text("business_id").notNull().references(() => businesses.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().unique().references(() => users.id, { onDelete: "cascade" }),
+  state: jsonb("state").notNull(),
+  startState: jsonb("start_state").notNull(),
   version: integer("version").notNull().default(1),
-  products: jsonb("products").notNull(),
-  customers: jsonb("customers").notNull().default([]),
-  staff: jsonb("staff").notNull().default([]),
-  calendar: jsonb("calendar").notNull().default([]),
-  money: jsonb("money").notNull().default({}),
-  info: jsonb("info").notNull().default({}),
-  createdAt: created(),
+  phoneClockMs: integer("phone_clock_ms").notNull().default(0),
+  updatedAt: created(),
 });
+
+/** One phone queue per business: non-overlapping slots on a timeline (D8). */
+export const phoneQueue = pgTable("phone_queue", {
+  id: id(),
+  twinId: text("twin_id").notNull().references(() => twins.id, { onDelete: "cascade" }),
+  seq: integer("seq").notNull(),
+  runId: text("run_id").notNull(),
+  startMs: integer("start_ms").notNull(),
+  endMs: integer("end_ms").notNull(),
+  action: jsonb("action").notNull(),
+}, (t) => [uniqueIndex("phone_queue_twin_seq").on(t.twinId, t.seq)]);
 
 /* ---------- learning ---------- */
 export const levels = pgTable("levels", {
@@ -297,9 +310,13 @@ export const runs = pgTable("runs", {
   agentVersionId: text("agent_version_id").references(() => agentVersions.id, { onDelete: "cascade" }),
   agentKind: text("agent_kind").notNull(),
   taskIndex: integer("task_index"),
-  mode: text("mode").notNull().default("scripted"),
-  status: text("status").notNull().default("queued"),
+  twinId: text("twin_id"),
+  mode: text("mode").notNull().default("scripted"), // scripted | live
+  status: text("status").notNull().default("queued"), // queued | running | done | failed | stopped
+  stopReason: text("stop_reason"),
+  fallbackReason: text("fallback_reason"),
   score: real("score"),
+  scoreParts: jsonb("score_parts"),
   flags: jsonb("flags").$type<string[]>().notNull().default([]),
   impact: jsonb("impact"),
   seed: integer("seed").notNull(),
@@ -316,6 +333,35 @@ export const runEvents = pgTable("run_events", {
   type: text("type").notNull(),
   payload: jsonb("payload").notNull(),
   createdAt: created(),
+});
+
+/** Recorder: every harness step, for replay (tool, result, time, cost, one-line why). */
+export const runSteps = pgTable("run_steps", {
+  id: id(),
+  runId: text("run_id").notNull().references(() => runs.id, { onDelete: "cascade" }),
+  seq: integer("seq").notNull(),
+  kind: text("kind").notNull(), // model | tool | guard | judge | stop
+  tier: text("tier"),
+  model: text("model"),
+  tool: text("tool"),
+  input: jsonb("input"),
+  result: jsonb("result"),
+  ok: boolean("ok").notNull().default(true),
+  why: text("why"),
+  ms: integer("ms").notNull().default(0),
+  costKobo: integer("cost_kobo").notNull().default(0),
+}, (t) => [index("run_steps_run_idx").on(t.runId)]);
+
+export const guardChecks = pgTable("guard_checks", {
+  id: id(),
+  userId: text("user_id"),
+  runId: text("run_id"),
+  subject: text("subject").notNull(), // instructions | post | reply | image_prompt
+  text: text("text").notNull(),
+  verdict: text("verdict").notNull(), // allow | block
+  reason: text("reason"),
+  by: text("by").notNull(), // rules | model
+  at: created(),
 });
 
 export const approvals = pgTable("approvals", {
@@ -338,6 +384,11 @@ export const aiCalls = pgTable("ai_calls", {
   userId: text("user_id"),
   runId: text("run_id"),
   purpose: text("purpose").notNull(),
+  tier: text("tier"),
+  agentKind: text("agent_kind"),
+  stepSeq: integer("step_seq"),
+  ok: boolean("ok").notNull().default(true),
+  error: text("error"),
   provider: text("provider").notNull(),
   model: text("model").notNull(),
   tokensIn: integer("tokens_in").notNull().default(0),

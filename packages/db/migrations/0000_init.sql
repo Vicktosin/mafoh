@@ -28,6 +28,11 @@ CREATE TABLE "ai_calls" (
 	"user_id" text,
 	"run_id" text,
 	"purpose" text NOT NULL,
+	"tier" text,
+	"agent_kind" text,
+	"step_seq" integer,
+	"ok" boolean DEFAULT true NOT NULL,
+	"error" text,
 	"provider" text NOT NULL,
 	"model" text NOT NULL,
 	"tokens_in" integer DEFAULT 0 NOT NULL,
@@ -158,6 +163,18 @@ CREATE TABLE "feature_flags" (
 	"value" jsonb NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "guard_checks" (
+	"id" text PRIMARY KEY NOT NULL,
+	"user_id" text,
+	"run_id" text,
+	"subject" text NOT NULL,
+	"text" text NOT NULL,
+	"verdict" text NOT NULL,
+	"reason" text,
+	"by" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "guide_progress" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"seen" boolean DEFAULT false NOT NULL,
@@ -242,6 +259,16 @@ CREATE TABLE "personas" (
 	"prompt" text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "phone_queue" (
+	"id" text PRIMARY KEY NOT NULL,
+	"twin_id" text NOT NULL,
+	"seq" integer NOT NULL,
+	"run_id" text NOT NULL,
+	"start_ms" integer NOT NULL,
+	"end_ms" integer NOT NULL,
+	"action" jsonb NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "placements" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"answers" jsonb NOT NULL,
@@ -289,15 +316,35 @@ CREATE TABLE "run_events" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "run_steps" (
+	"id" text PRIMARY KEY NOT NULL,
+	"run_id" text NOT NULL,
+	"seq" integer NOT NULL,
+	"kind" text NOT NULL,
+	"tier" text,
+	"model" text,
+	"tool" text,
+	"input" jsonb,
+	"result" jsonb,
+	"ok" boolean DEFAULT true NOT NULL,
+	"why" text,
+	"ms" integer DEFAULT 0 NOT NULL,
+	"cost_kobo" integer DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "runs" (
 	"id" text PRIMARY KEY NOT NULL,
 	"user_id" text NOT NULL,
 	"agent_version_id" text,
 	"agent_kind" text NOT NULL,
 	"task_index" integer,
+	"twin_id" text,
 	"mode" text DEFAULT 'scripted' NOT NULL,
 	"status" text DEFAULT 'queued' NOT NULL,
+	"stop_reason" text,
+	"fallback_reason" text,
 	"score" real,
+	"score_parts" jsonb,
 	"flags" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"impact" jsonb,
 	"seed" integer NOT NULL,
@@ -318,19 +365,6 @@ CREATE TABLE "scenarios" (
 CREATE TABLE "settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "sim_worlds" (
-	"id" text PRIMARY KEY NOT NULL,
-	"business_id" text NOT NULL,
-	"version" integer DEFAULT 1 NOT NULL,
-	"products" jsonb NOT NULL,
-	"customers" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"staff" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"calendar" jsonb DEFAULT '[]'::jsonb NOT NULL,
-	"money" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"info" jsonb DEFAULT '{}'::jsonb NOT NULL,
-	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "streaks" (
@@ -364,6 +398,17 @@ CREATE TABLE "tools" (
 	"schema" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"risk" text DEFAULT 'normal' NOT NULL,
 	"agents" jsonb DEFAULT '[]'::jsonb NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "twins" (
+	"id" text PRIMARY KEY NOT NULL,
+	"user_id" text NOT NULL,
+	"state" jsonb NOT NULL,
+	"start_state" jsonb NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"phone_clock_ms" integer DEFAULT 0 NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "twins_user_id_unique" UNIQUE("user_id")
 );
 --> statement-breakpoint
 CREATE TABLE "user_agents" (
@@ -438,17 +483,19 @@ ALTER TABLE "imagined_agents" ADD CONSTRAINT "imagined_agents_checkup_id_checkup
 ALTER TABLE "lessons" ADD CONSTRAINT "lessons_level_id_levels_id_fk" FOREIGN KEY ("level_id") REFERENCES "public"."levels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "opportunities" ADD CONSTRAINT "opportunities_map_id_business_maps_id_fk" FOREIGN KEY ("map_id") REFERENCES "public"."business_maps"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "payments" ADD CONSTRAINT "payments_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "phone_queue" ADD CONSTRAINT "phone_queue_twin_id_twins_id_fk" FOREIGN KEY ("twin_id") REFERENCES "public"."twins"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "placements" ADD CONSTRAINT "placements_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "progress" ADD CONSTRAINT "progress_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "progress" ADD CONSTRAINT "progress_lesson_id_lessons_id_fk" FOREIGN KEY ("lesson_id") REFERENCES "public"."lessons"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "questions" ADD CONSTRAINT "questions_lesson_id_lessons_id_fk" FOREIGN KEY ("lesson_id") REFERENCES "public"."lessons"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "questions" ADD CONSTRAINT "questions_segment_id_video_segments_id_fk" FOREIGN KEY ("segment_id") REFERENCES "public"."video_segments"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "run_events" ADD CONSTRAINT "run_events_run_id_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "run_steps" ADD CONSTRAINT "run_steps_run_id_runs_id_fk" FOREIGN KEY ("run_id") REFERENCES "public"."runs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "runs" ADD CONSTRAINT "runs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "runs" ADD CONSTRAINT "runs_agent_version_id_agent_versions_id_fk" FOREIGN KEY ("agent_version_id") REFERENCES "public"."agent_versions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "sim_worlds" ADD CONSTRAINT "sim_worlds_business_id_businesses_id_fk" FOREIGN KEY ("business_id") REFERENCES "public"."businesses"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "streaks" ADD CONSTRAINT "streaks_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "toolkit_items" ADD CONSTRAINT "toolkit_items_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "twins" ADD CONSTRAINT "twins_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "user_agents" ADD CONSTRAINT "user_agents_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "video_segments" ADD CONSTRAINT "video_segments_lesson_id_lessons_id_fk" FOREIGN KEY ("lesson_id") REFERENCES "public"."lessons"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "video_segments" ADD CONSTRAINT "video_segments_video_id_videos_id_fk" FOREIGN KEY ("video_id") REFERENCES "public"."videos"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -456,4 +503,6 @@ CREATE INDEX "checkups_anon_idx" ON "checkups" USING btree ("anon_id");--> state
 CREATE INDEX "checkups_user_idx" ON "checkups" USING btree ("user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "lessons_level_order" ON "lessons" USING btree ("level_id","order");--> statement-breakpoint
 CREATE INDEX "otp_phone_idx" ON "otp_codes" USING btree ("phone");--> statement-breakpoint
+CREATE UNIQUE INDEX "phone_queue_twin_seq" ON "phone_queue" USING btree ("twin_id","seq");--> statement-breakpoint
+CREATE INDEX "run_steps_run_idx" ON "run_steps" USING btree ("run_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "user_agents_user_kind" ON "user_agents" USING btree ("user_id","kind");

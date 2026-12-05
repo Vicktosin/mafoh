@@ -19,9 +19,20 @@ export const DEFAULT_FLAGS: Record<string, unknown> = {
 };
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
   "challenge.retry_wait_minutes": 10,
-  "ai.live_runs_per_month": 30,
-  "ai.daily_spend_cap_kobo": 5_000_000,
   "referral.discount_kobo": 100_000,
+  // Model adapter (decision D10). With no provider key both tiers use the built-in practice model.
+  "ai.tiers": { strong: { main: "practice:rules-v1", backup: "practice:rules-v1" }, fast: { main: "practice:rules-v1", backup: "practice:rules-v1" } },
+  // Kobo per million tokens per "provider:model". Set by admin when a provider is added; paid models without a price are refused.
+  "ai.prices": {},
+  "ai.user_daily_cap_kobo": 50_000,
+  "ai.daily_spend_cap_kobo": 5_000_000,
+  "ai.live_runs_per_month": 30,
+  "ai.timeout_ms": 30_000,
+  // Harness limits per run (scope correction item 2).
+  "run.max_steps": 24,
+  "run.max_retries": 2,
+  "run.max_cost_kobo": 2_000,
+  "run.max_ms": 90_000,
 };
 
 export async function seedBase(db: DB) {
@@ -71,9 +82,7 @@ export async function seedBase(db: DB) {
     ]);
   }
 
-  const [{ n: nf }] = await db.select({ n: count() }).from(s.featureFlags);
-  if (nf === 0) {
-    await db.insert(s.featureFlags).values(Object.entries(DEFAULT_FLAGS).map(([key, value]) => ({ key, value })));
-    await db.insert(s.settings).values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value })));
-  }
+  // Insert any missing flags and settings (new keys arrive with new code; existing admin values are kept).
+  await db.insert(s.featureFlags).values(Object.entries(DEFAULT_FLAGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
+  await db.insert(s.settings).values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
 }
