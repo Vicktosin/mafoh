@@ -85,6 +85,8 @@ export default function MapPage() {
       </div>
       <div className="row" style={{ justifyContent: "center" }}>
         <Link className="btn btn-primary" href="/opportunities" style={{ minWidth: "min(100%,340px)" }}>See how AI can fix this</Link>
+        <Link className="btn btn-secondary" href="/share/map">Share my map</Link>
+        <Link className="btn btn-ghost" href="/home">Home</Link>
       </div>
     </div>
   );

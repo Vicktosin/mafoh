@@ -48,6 +48,12 @@ export async function getTwinState(userId: string): Promise<World | null> {
   return cur ? (cur.state as World) : null;
 }
 
+/** Removes the saved business and its phone queue (cascade). It is rebuilt from samples on the next run. */
+export async function deleteTwin(userId: string) {
+  const db = await getDb();
+  await db.delete(schema.twins).where(eq(schema.twins.userId, userId));
+}
+
 /** Restore the starting copy. Learner progress is untouched (different module, different tables). */
 export async function resetTwin(userId: string) {
   const db = await getDb();

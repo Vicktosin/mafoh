@@ -1,5 +1,5 @@
 /** Identity module: users and consents. */
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@mafoh/db/client";
 
 export const CONSENT_VERSION = "2026-12";
@@ -33,6 +33,27 @@ export async function createUser(input: { phone: string; name: string; goal?: st
   ];
   await db.insert(schema.consents).values(consents);
   return u;
+}
+
+export async function marketingConsents(userId: string) {
+  const db = await getDb();
+  const rows = await db.select().from(schema.consents).where(eq(schema.consents.userId, userId));
+  const on = (t: string) => rows.some((r) => r.type === t && !r.withdrawnAt);
+  return { whatsapp: on("marketing_whatsapp"), sms: on("marketing_sms") };
+}
+
+/** Marketing opt-in is separate from the service consent and can be withdrawn anytime (NDPA). */
+export async function setMarketingConsent(userId: string, channel: "whatsapp" | "sms", on: boolean) {
+  const db = await getDb();
+  const type = `marketing_${channel}`;
+  if (on) await db.insert(schema.consents).values({ userId, type, version: CONSENT_VERSION });
+  else await db.update(schema.consents).set({ withdrawnAt: new Date() }).where(and(eq(schema.consents.userId, userId), eq(schema.consents.type, type), isNull(schema.consents.withdrawnAt)));
+}
+
+/** Account deletion: the account is closed now and hard-deleted by the 30-day job (spec 14.8, LATER.md). */
+export async function closeAccount(userId: string) {
+  const db = await getDb();
+  await db.update(schema.users).set({ deletedAt: new Date(), phone: null, email: null, name: null }).where(eq(schema.users.id, userId));
 }
 
 export async function updateUser(id: string, p: { name?: string; prefs?: Record<string, unknown> }) {

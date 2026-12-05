@@ -102,6 +102,15 @@ export async function decideApproval(userId: string, id: string, approve: boolea
   return r.length > 0;
 }
 
+/** Delete-my-business-data (spec 9): runs, their steps and events, approvals and safety records. */
+export async function deleteRunData(userId: string) {
+  const db = await getDb();
+  const { eq } = await import("drizzle-orm");
+  await db.delete(schema.approvals).where(eq(schema.approvals.userId, userId));
+  await db.delete(schema.guardChecks).where(eq(schema.guardChecks.userId, userId));
+  await db.delete(schema.runs).where(eq(schema.runs.userId, userId)); // cascades to run_steps and run_events
+}
+
 export async function recordGuard(userId: string | null, subject: GuardSubject, text: string, v: GuardVerdict) {
   const db = await getDb();
   await db.insert(schema.guardChecks).values({ userId, subject, text: text.slice(0, 2000), verdict: v.verdict, reason: v.reason, by: v.by });

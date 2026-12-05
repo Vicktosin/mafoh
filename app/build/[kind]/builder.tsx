@@ -177,7 +177,7 @@ export function Builder({ kind, bizName, bizType }: { kind: AgentKind; bizName: 
               <strong>Your phone is busy</strong><span className="soft">Another agent is using it. {n} starts in {Math.ceil(wait / 1000)} seconds.</span>
             </div>
           ) : (
-            <PhonePlayer key={`w${run.runId}`} source={{ kind: "scenes", scenes: work }} agentName={n} bizName={bizName} bizType={bizType} lowData={!!prefs.lowdata} next={{ label: "Done. Watch the results", onClick: () => go(6) }} />
+            <PhonePlayer key={`w${run.runId}`} source={{ kind: "scenes", scenes: work }} agentName={n} bizName={bizName} bizType={bizType} lowData={!!prefs.lowdata} soundDefault={!!prefs.sound} next={{ label: "Done. Watch the results", onClick: () => go(6) }} />
           )}
           <div className="row" style={{ justifyContent: "center" }}><button className="btn btn-ghost" onClick={() => go(4)}>Give another task</button></div>
         </>
@@ -186,7 +186,7 @@ export function Builder({ kind, bizName, bizType }: { kind: AgentKind; bizName: 
       {d.step === 6 && run && results && (
         <>
           <div className="card stack" style={{ gap: 4, padding: "14px 16px" }}><span className="over coral">The results, one week later</span><strong>{run.task}</strong></div>
-          <PhonePlayer key={`r${run.runId}`} source={{ kind: "scenes", scenes: results }} agentName={n} bizName={bizName} bizType={bizType} lowData={!!prefs.lowdata} impact />
+          <PhonePlayer key={`r${run.runId}`} source={{ kind: "scenes", scenes: results }} agentName={n} bizName={bizName} bizType={bizType} lowData={!!prefs.lowdata} soundDefault={!!prefs.sound} impact />
           <div className="row" style={{ justifyContent: "center" }}>
             {on ? <span className="chip mint">{n} is switched on</span>
               : <button className="btn btn-secondary" onClick={async () => { const r = await fetch(`/api/agents/${kind}/live`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => null); if (r?.ok) setOn(true); else setErr("We could not switch it on. Try again."); }}>Switch {n} on</button>}

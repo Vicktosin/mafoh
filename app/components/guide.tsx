@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@mafoh/ui";
 import type { GuideStep } from "../lib/learner";
 import { setGuideAction } from "../actions/app";
@@ -30,16 +30,19 @@ const target = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
 export function Tour({ onEnd }: { onEnd: () => void }) {
   const [i, setI] = useState(0);
   const [box, setBox] = useState<{ r: DOMRect } | null>(null);
-  const place = useCallback(() => {
-    let k = i;
-    while (k < TOUR.length && !target(TOUR[k].sel)) k++;
-    if (k >= TOUR.length) { onEnd(); return; }
-    if (k !== i) { setI(k); return; }
-    const el = target(TOUR[k].sel)!;
+  useEffect(() => {
+    const el = target(TOUR[i].sel);
+    if (!el) {
+      // Skip spotlights whose target is not on screen (for example the Phone button on some pages).
+      const t = setTimeout(() => { const k = TOUR.findIndex((s, j) => j > i && target(s.sel)); if (k < 0) onEnd(); else setI(k); }, 0);
+      return () => clearTimeout(t);
+    }
     el.scrollIntoView({ block: "center" });
-    setTimeout(() => setBox({ r: el.getBoundingClientRect() }), 60);
+    const measure = () => setBox({ r: el.getBoundingClientRect() });
+    const t = setTimeout(measure, 60);
+    window.addEventListener("resize", measure);
+    return () => { clearTimeout(t); window.removeEventListener("resize", measure); };
   }, [i, onEnd]);
-  useEffect(() => { place(); window.addEventListener("resize", place); return () => window.removeEventListener("resize", place); }, [place]);
   if (!box) return null;
   const r = box.r, pad = 6, vw = innerWidth, vh = innerHeight;
   const w = Math.min(320, vw - 24), left = Math.max(12, Math.min(vw - w - 12, r.left + r.width / 2 - w / 2));

@@ -7,7 +7,7 @@ import { AGENTS, AGENT_ORDER } from "@mafoh/agents/catalogue";
 import { problemText } from "@mafoh/funnel/map";
 import { latestAnswers } from "@mafoh/funnel/server";
 import { LEVELS } from "@mafoh/learning/content";
-import { learnerSummary, nextLesson, type LearnerSummary } from "../lib/learner";
+import { learnerSummary, nextLesson } from "../lib/learner";
 import { Rail, LevelSummary } from "../components/parts";
 import { GuideCard } from "../components/guide";
 
