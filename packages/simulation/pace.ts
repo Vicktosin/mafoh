@@ -38,7 +38,7 @@ export function humanDur(e: Ev | undefined): number {
   if (e.t === "launch") return 2600;
   const typed = e.t === "out" || e.t === "prompt" ? typeTime(e) : 0;
   const read = Math.min(4500, 1600 + textOf(e).length * 30);
-  if (typed) return typed + 1800;
+  if (typed) return Math.max(3000, typed + 1800);
   if (e.t === "typing") return 3000;
   if (e.t === "gen") return 4200;
   if (e.t === "result") return "kind" in e && e.kind === "video" ? 5200 : 3800;
