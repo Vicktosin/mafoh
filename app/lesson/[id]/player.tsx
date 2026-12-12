@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Foh, Icon } from "@mafoh/ui";
 import { naira } from "@mafoh/shared/format";
 import { BUSINESS_SAMPLES } from "@mafoh/funnel/content";
@@ -12,12 +12,12 @@ import type { MissionView } from "@mafoh/missions/server";
 import type { MissionResult } from "@mafoh/missions/types";
 import type { PhoneBusiness } from "@mafoh/ui/phone/pieces";
 import { MissionStage } from "./mission";
+import { VideoStep, type Seg } from "./video";
 
 const STEPN = ["Learn", "Remember", "Practise", "Lab", "Simulate"];
 const STEPM = ["Learn", "Remember", "Mission"];
 interface LessonInfo { id: string; title: string; mins: number; lab: string; order: number; level: string; levelN: number; count: number; next: string | null; habit?: string | null; outcome?: string | null; missionId?: string | null }
-interface Seg { id: string; startS: number; endS: number; video: { source: string; url: string | null } | null }
-interface Q { id: string; text: string; options: string[]; tsS: number }
+interface Q { id: string; text: string; options: string[]; tsS: number; segmentId: string | null }
 
 const Feedback = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (
   <div className={`feedback ${ok ? "" : "warn"}`}><Foh mood={ok ? "cheering" : "reassuring"} size={40} /><span>{children}</span></div>
@@ -25,49 +25,6 @@ const Feedback = ({ ok, children }: { ok: boolean; children: React.ReactNode }) 
 const Chip = ({ t }: { t: string }) => <span className="chip lilac" style={{ alignSelf: "flex-start" }}>{t}</span>;
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-function youTubeId(url: string) {
-  const m = url.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/);
-  return m ? m[1] : null;
-}
-
-/** Video segment with resume and "rewatch this part" (spec 6.1). Placeholder until real videos are added in admin. */
-function VideoStep({ seg, mins, from, onWatched, onPos }: { seg: Seg | null; mins: number; from: number; onWatched: () => void; onPos: (s: number) => void }) {
-  const start = Math.max(seg?.startS ?? 0, from);
-  const end = seg?.endS ?? mins * 60;
-  const v = seg?.video;
-  const vid = useRef<HTMLVideoElement>(null);
-  const [pct, setPct] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  useEffect(() => {
-    if (!playing || v?.url) return;
-    // Placeholder playback: a short visible progress so the flow can be tested before real videos exist.
-    const t = setTimeout(() => { setPct(100); onWatched(); }, 1300);
-    return () => clearTimeout(t);
-  }, [playing, v?.url, onWatched]);
-  if (v?.url && youTubeId(v.url)) {
-    return (
-      <div className="stack" style={{ gap: 8 }}>
-        <iframe className="video" title="Lesson video" src={`https://www.youtube-nocookie.com/embed/${youTubeId(v.url)}?start=${start}&end=${end}&cc_load_policy=1&rel=0`} allow="encrypted-media; picture-in-picture" allowFullScreen style={{ border: 0 }} />
-        <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={onWatched}>I have watched this part</button>
-      </div>
-    );
-  }
-  if (v?.url) {
-    return (
-      <video ref={vid} className="video" controls preload="metadata" src={`${v.url}#t=${start},${end}`}
-        onTimeUpdate={(e) => { const t = e.currentTarget.currentTime; onPos(Math.floor(t)); if (t >= end - 1) onWatched(); }} onEnded={onWatched} />
-    );
-  }
-  return (
-    <button className="video" onClick={() => setPlaying(true)} aria-label={pct ? "Video watched" : "Play the lesson video"}>
-      {pct ? <span className="chip mint"><Icon name="check" /> Watched</span> : (
-        <svg width="68" height="68" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="#FF5B3A" /><path d="M23 18l14 10-14 10z" fill="#fff" /></svg>
-      )}
-      <span className="note">Licensed creator video plays here{from ? ` · from ${fmt(from)}` : ""}</span>
-      <span className="vbar" style={{ width: `${playing ? 100 : pct}%` }} />
-    </button>
-  );
-}
 
 function Sorter({ k, label, onDone }: { k: SortKey; label: string; onDone: () => void }) {
   const D = SORTS[k];
@@ -93,7 +50,7 @@ function Sorter({ k, label, onDone }: { k: SortKey; label: string; onDone: () =>
 }
 
 export function LessonPlayer(p: {
-  lesson: LessonInfo; def: { pv: string | null; sim: string | null }; segment: Seg | null; questions: Q[];
+  lesson: LessonInfo; def: { pv: string | null; sim: string | null }; segments: Seg[]; questions: Q[];
   progress: { step: number; videoPosS: number; done: boolean }; biz: { name: string; type: number };
   opps: { id: string; title: string; impact: string; effort: string }[]; timeAnswers: number[]; timeOther: string;
   ran: Record<string, { score: number }>; agentTitles: Record<string, { title: string; short: string }>;
@@ -116,14 +73,15 @@ export function LessonPlayer(p: {
   const fill = (s: string) => s.replace(/\{biz\}/g, p.biz.name).replace(/\{prod\}/g, prod).replace(/\{Prod\}/g, prod.charAt(0).toUpperCase() + prod.slice(1));
   const go = (n: number) => { setStep(n); progressAction(l.id, n); };
   const set = (k: string, v: unknown) => setLab((x) => ({ ...x, [k]: v }));
+  // Question timestamps point into the main video; when a backup plays instead, rewatch from its start.
+  const fromThisVideo = (q: Q) => !!p.segments[0] && q.segmentId === p.segments[0].id;
 
   let body: React.ReactNode = null;
   if (step === 0) {
     body = (
       <>
         <Chip t="Learn" />
-        <VideoStep seg={p.segment} mins={l.mins} from={from} onWatched={() => setWatched(true)} onPos={(s) => { if (s % 10 === 0) progressAction(l.id, 0, s); }} />
-        <p className="soft small">Video by a licensed creator · {l.mins} min · resumes where you stopped · captions on</p>
+        <VideoStep segs={p.segments} mins={l.mins} from={from} onWatched={() => setWatched(true)} onPos={(s) => { if (s % 10 === 0) progressAction(l.id, 0, s); }} />
         <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={!watched} onClick={() => go(1)}>Continue</button>
       </>
     );
@@ -136,7 +94,7 @@ export function LessonPlayer(p: {
       body = (
         <>
           <Chip t="Remember" />
-          <span className="soft small">From the video at {fmt(q.tsS)}{p.questions.length > 1 ? ` · question ${qi + 1} of ${p.questions.length}` : ""}</span>
+          <span className="soft small">{fromThisVideo(q) ? `From the video at ${fmt(q.tsS)}` : "From the video"}{p.questions.length > 1 ? ` · question ${qi + 1} of ${p.questions.length}` : ""}</span>
           <h2 style={{ fontSize: 22 }}>{q.text}</h2>
           <div className="stack" style={{ gap: 10 }}>
             {idx.map((j) => (
@@ -154,7 +112,7 @@ export function LessonPlayer(p: {
           ) : (
             <>
               <Feedback ok={false}>Not quite. {qres.explanation} Have another go.</Feedback>
-              <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => { setFrom(Math.max(0, qres.tsS - 15)); setWatched(false); setQres(null); setStep(0); }}>Rewatch this part</button>
+              <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => { setFrom(fromThisVideo(q) ? Math.max(0, qres.tsS - 15 - p.segments[0].startS) : 0); setQres(null); setStep(0); }}>Rewatch this part</button>
             </>
           ))}
         </>

@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { setLevelStatusAction, createLessonAction, deleteQuestionAction, rollbackLessonAction, saveQuestionAction, setVideoAction, updateLessonAction } from "../../actions/admin";
+import { setLevelStatusAction, createLessonAction, deleteQuestionAction, rollbackLessonAction, removeLessonVideoAction, saveQuestionAction, setVideoAction, setVideoUnavailableAction, updateLessonAction } from "../../actions/admin";
 
 const LABS = ["mission", "myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"];
 const Msg = ({ m }: { m: string }) => (m ? <span className="small" role="status" style={{ fontWeight: 600, color: m.startsWith("Saved") ? "var(--mint-ink)" : "var(--error)" }}>{m}</span> : null);
@@ -79,27 +79,54 @@ export function LessonForm({ id, lesson }: { id: string; lesson: { title: string
   );
 }
 
-export function VideoForm({ id, video, segment }: { id: string; video: { url: string | null; source: string; transcript: string | null; licence: { owner?: string; terms?: string } } | null; segment: { startS: number; endS: number } | null }) {
+const ROLES: Record<string, string> = {
+  main: "Main video",
+  second: "Second video (plays after the main one)",
+  backup: "Backup for the main video",
+  second_backup: "Backup for the second video",
+};
+
+type AdminVideo = { id: string; url: string | null; source: string; title: string | null; channel: string | null; unavailable: boolean; transcript: string | null; licence: { owner?: string; terms?: string } };
+
+/**
+ * One video of a lesson. Videos are embedded links (YouTube or a licensed link), never uploaded here.
+ * Backups stay hidden from learners until the video they back up is marked unavailable.
+ */
+export function VideoForm({ id, role, video, segment }: { id: string; role?: string; video: AdminVideo | null; segment: { id?: string; startS: number; endS: number; note?: string | null } | null }) {
   const real = video && video.source !== "placeholder";
-  const [f, setF] = useState({ url: real ? video!.url ?? "" : "", source: real ? video!.source : "youtube", start: fmt(segment?.startS ?? 0), end: fmt(segment?.endS ?? 600), owner: video?.licence?.owner ?? "", terms: video?.licence?.terms ?? "", expires: "", transcript: video?.transcript ?? "" });
+  const [f, setF] = useState({ role: role ?? "second", url: real ? video!.url ?? "" : "", source: real ? video!.source : "youtube", title: video?.title ?? "", channel: video?.channel ?? "", note: segment?.note ?? "", start: fmt(segment?.startS ?? 0), end: fmt(segment?.endS ?? 600), owner: video?.licence?.owner ?? "", terms: video?.licence?.terms ?? "", expires: "", transcript: video?.transcript ?? "" });
   const { m, save } = useSave();
+  const adding = !role;
   return (
     <div className="card stack" style={{ gap: 10 }}>
-      <strong>Video and segment</strong>
-      <span className="soft small">Add a YouTube or licensed link. Set where this lesson&apos;s part starts and ends (minutes:seconds).</span>
+      <div className="row between">
+        <strong>{adding ? "Add a second or backup video" : ROLES[role] ?? role}</strong>
+        {real && video!.unavailable && <span className="chip coral">Marked unavailable</span>}
+      </div>
+      <span className="soft small">Paste a YouTube or licensed link; it is embedded, not uploaded. Set where this lesson&apos;s part starts and ends (minutes:seconds).</span>
+      {adding && <label className="fl">Role<select className="inp" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{Object.entries(ROLES).filter(([k]) => k !== "main").map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>}
       <label className="fl">Video link<input className="inp" value={f.url} placeholder="https://www.youtube.com/watch?v=..." onChange={(e) => setF({ ...f, url: e.target.value })} /></label>
+      <div className="row">
+        <label className="fl">Title<input className="inp" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label className="fl">Channel (shown to learners)<input className="inp" value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })} /></label>
+      </div>
       <div className="row">
         <label className="fl">Source<select className="inp" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="youtube">YouTube</option><option value="licensed">Licensed link</option><option value="upload">Uploaded file link</option></select></label>
         <label className="fl">Starts at<input className="inp" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
         <label className="fl">Ends at<input className="inp" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
       </div>
+      <label className="fl">Note under the video (optional: covers what the video misses)<textarea rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       <div className="row">
         <label className="fl">Licence owner<input className="inp" value={f.owner} onChange={(e) => setF({ ...f, owner: e.target.value })} /></label>
         <label className="fl">Licence ends (optional)<input className="inp" type="date" value={f.expires} onChange={(e) => setF({ ...f, expires: e.target.value })} /></label>
       </div>
       <label className="fl">Licence terms<input className="inp" value={f.terms} onChange={(e) => setF({ ...f, terms: e.target.value })} /></label>
       <label className="fl">Transcript (used to write questions)<textarea rows={5} value={f.transcript} onChange={(e) => setF({ ...f, transcript: e.target.value })} /></label>
-      <button className="btn btn-primary btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => save(setVideoAction(id, { url: f.url, source: f.source, startS: toS(f.start), endS: toS(f.end), licence: { owner: f.owner || undefined, terms: f.terms || undefined }, expiresAt: f.expires || null, transcript: f.transcript || undefined }))}>Save video</button>
+      <div className="row">
+        <button className="btn btn-primary btn-sm" onClick={() => save(setVideoAction(id, { role: f.role, url: f.url, source: f.source, title: f.title || undefined, channel: f.channel || undefined, note: f.note || null, startS: toS(f.start), endS: toS(f.end), licence: { owner: f.owner || undefined, terms: f.terms || undefined }, expiresAt: f.expires || null, transcript: f.transcript || undefined }))}>Save video</button>
+        {real && <button className="btn btn-ghost btn-sm" onClick={() => save(setVideoUnavailableAction(id, video!.id, !video!.unavailable))}>{video!.unavailable ? "Mark available again" : "Mark unavailable (use the backup)"}</button>}
+        {real && role && role !== "main" && segment?.id && <button className="btn btn-ghost btn-sm" onClick={() => save(removeLessonVideoAction(id, segment.id!))}>Remove</button>}
+      </div>
       <Msg m={m} />
     </div>
   );

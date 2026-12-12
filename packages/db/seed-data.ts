@@ -1,9 +1,10 @@
 /**
  * Base content seed. Idempotent: only inserts when a table is empty.
- * Lessons get a placeholder video and segment until real licensed videos are added in admin;
+ * Lessons get a placeholder video and segment until a video is added from the checked list (packages/learning/videos.ts) or in admin;
  * each question stores a timestamp inside its segment (spec 6.1).
  */
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
+import { VIDEO_PICKS, toSeconds } from "@mafoh/learning/videos";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import * as s from "./schema";
 import { LEVELS, LEVEL_ORDER } from "@mafoh/learning/curriculum";
@@ -89,6 +90,8 @@ export async function seedBase(db: DB) {
     ]);
   }
 
+  await applyVideoPicks(db);
+
   // Missions (phase 2): insert any missing ones; admin edits are kept.
   const { MISSIONS } = await import("@mafoh/missions/registry");
   if (MISSIONS.length) await db.insert(s.missions).values(MISSIONS.map((m) => ({ id: m.id, levelCode: m.level, type: m.type, title: m.title, config: m as unknown as Record<string, unknown> }))).onConflictDoNothing();
@@ -96,4 +99,45 @@ export async function seedBase(db: DB) {
   // Insert any missing flags and settings (new keys arrive with new code; existing admin values are kept).
   await db.insert(s.featureFlags).values(Object.entries(DEFAULT_FLAGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
   await db.insert(s.settings).values(Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }))).onConflictDoNothing();
+}
+
+/**
+ * Fill lessons from the checked video list (packages/learning/videos.ts). Runs on every start but only touches a
+ * lesson whose videos are all still placeholders, so admin changes are never overwritten. Questions keep their
+ * segment; a timestamp that falls outside the new main segment is moved inside it.
+ */
+export async function applyVideoPicks(db: DB) {
+  const levels = await db.select({ id: s.levels.id, code: s.levels.code }).from(s.levels);
+  const lessons = await db.select({ id: s.lessons.id, levelId: s.lessons.levelId, order: s.lessons.order }).from(s.lessons);
+  const segs = await db.select().from(s.videoSegments);
+  const placeholder = new Set((await db.select({ id: s.videos.id, source: s.videos.source }).from(s.videos)).filter((v) => v.source === "placeholder").map((v) => v.id));
+  const byLesson = new Map<string, typeof VIDEO_PICKS>();
+  for (const p of VIDEO_PICKS) {
+    const lvl = levels.find((l) => l.code === p.level);
+    const lesson = lvl && lessons.find((l) => l.levelId === lvl.id && l.order === p.order);
+    if (!lesson) continue;
+    byLesson.set(lesson.id, [...(byLesson.get(lesson.id) ?? []), p]);
+  }
+  for (const [lessonId, picks] of byLesson) {
+    const mine = segs.filter((x) => x.lessonId === lessonId);
+    if (mine.some((x) => !placeholder.has(x.videoId))) continue;
+    await db.transaction(async (tx) => {
+      let main = mine.find((x) => x.role === "main") ?? null;
+      for (const p of picks) {
+        const [video] = await tx.insert(s.videos).values({ source: "youtube", url: `https://youtu.be/${p.id}`, title: p.title, channel: p.channel, licence: {} }).returning();
+        const seg = { videoId: video.id, startS: toSeconds(p.start), endS: toSeconds(p.end), role: p.role, note: p.note ?? null };
+        if (p.role === "main" && main) main = (await tx.update(s.videoSegments).set(seg).where(eq(s.videoSegments.id, main.id)).returning())[0];
+        else {
+          const [row] = await tx.insert(s.videoSegments).values({ lessonId, ...seg }).returning();
+          if (p.role === "main") main = row;
+        }
+      }
+      if (!main) return;
+      const qs = await tx.select({ id: s.questions.id, tsS: s.questions.tsS }).from(s.questions).where(eq(s.questions.lessonId, lessonId));
+      for (const q of qs) {
+        if (q.tsS >= main.startS && q.tsS <= main.endS) continue;
+        await tx.update(s.questions).set({ segmentId: main.id, tsS: main.startS + Math.round((main.endS - main.startS) * 0.6) }).where(eq(s.questions.id, q.id));
+      }
+    });
+  }
 }

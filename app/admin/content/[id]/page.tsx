@@ -25,7 +25,11 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
               {d.lesson.outcome && <span className="small"><strong>Outcome:</strong> {d.lesson.outcome}</span>}
             </div>
             <VideoBriefPanel brief={d.lesson.videoBrief ?? null} />
-            <VideoForm id={id} video={d.video ? { url: d.video.url, source: d.video.source, transcript: d.video.transcript, licence: d.video.licence as { owner?: string; terms?: string } } : null} segment={seg} />
+            {(d.videos.some((x) => x.segment.role === "main") ? d.videos : [{ segment: { id: undefined, role: "main", startS: 0, endS: 600, note: null }, video: null }, ...d.videos]).map(({ segment: sg, video: v }) => (
+              <VideoForm key={sg.id ?? "main"} id={id} role={sg.role} segment={{ id: sg.id, startS: sg.startS, endS: sg.endS, note: sg.note }}
+                video={v ? { id: v.id, url: v.url, source: v.source, title: v.title, channel: v.channel, unavailable: v.unavailable, transcript: v.transcript, licence: v.licence as { owner?: string; terms?: string } } : null} />
+            ))}
+            <VideoForm id={id} video={null} segment={null} />
             <h2 style={{ fontSize: 20 }}>Questions from the video</h2>
             <p className="soft small">Each question must be answerable from this lesson&apos;s video and points to the moment it comes from.</p>
             {d.questions.map((q) => <QuestionForm key={q.id} lessonId={id} segment={seg} q={{ id: q.id, text: q.text, options: q.options, answer: q.answer, explanation: q.explanation, tsS: q.tsS, status: q.status }} />)}

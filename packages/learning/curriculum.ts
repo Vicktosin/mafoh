@@ -2,7 +2,7 @@
  * Curriculum v1.0 (reference/Mafoh_Curriculum_and_Simulators_v1.0.docx). Replaces spec v2.0 section 6 lesson lists.
  * Level 3 is unchanged. Level 4 is seeded as a draft: learners see "Coming soon, included in your plan" until it is
  * published in admin. Video briefs are for the content team only and are never sent to learners.
- * Questions are placeholders written from each lesson's brief until the licensed video's transcript is added.
+ * Questions are placeholders written from each lesson's brief until the video's transcript is added.
  */
 
 export type LevelCode = "L1" | "L2" | "BL3" | "L4";

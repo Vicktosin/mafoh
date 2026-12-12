@@ -55,6 +55,8 @@ export async function setLevelStatusAction(code: string, status: "draft" | "publ
 export async function updateLessonAction(id: string, input: unknown) { return run(["content_admin"], (a) => api.updateLesson(a, id, input), "/admin/content"); }
 export async function rollbackLessonAction(auditId: string) { return run(["content_admin"], (a) => api.rollbackLesson(a, auditId), "/admin/content"); }
 export async function setVideoAction(id: string, input: unknown) { return run(["content_admin"], (a) => api.setLessonVideo(a, id, input), "/admin/content"); }
+export async function setVideoUnavailableAction(lessonId: string, videoId: string, unavailable: boolean) { return run(["content_admin"], (a) => api.setVideoUnavailable(a, lessonId, videoId, unavailable), "/admin/content"); }
+export async function removeLessonVideoAction(lessonId: string, segmentId: string) { return run(["content_admin"], (a) => api.removeLessonVideo(a, lessonId, segmentId), "/admin/content"); }
 export async function saveQuestionAction(lessonId: string, input: unknown, qid?: string) { return run(["content_admin"], (a) => api.saveQuestion(a, lessonId, input, qid), "/admin/content"); }
 export async function deleteQuestionAction(qid: string) { return run(["content_admin"], (a) => api.deleteQuestion(a, qid), "/admin/content"); }
 export async function updateTemplateAction(kind: string, input: unknown) { return run(["content_admin"], (a) => api.updateTemplate(a, kind, input), "/admin/agents"); }

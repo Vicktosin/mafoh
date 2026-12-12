@@ -3,7 +3,7 @@
  * they share one set of rules: role check, zod validation, audit entry with before and after.
  * The content agent role may create and edit DRAFTS only; it can never publish, see payments or learner data.
  */
-import { and, asc, count, desc, eq, gte, ilike, or, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, or, sum } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@mafoh/db/client";
 import { AdminError, type Actor, type AdminRole } from "./auth";
@@ -26,13 +26,14 @@ export async function listContent(a: Actor) {
   const levels = await db.select().from(schema.levels).orderBy(asc(schema.levels.order));
   const lessons = await db.select().from(schema.lessons).orderBy(asc(schema.lessons.order));
   const qs = await db.select({ lessonId: schema.questions.lessonId, status: schema.questions.status }).from(schema.questions);
-  const segs = await db.select({ lessonId: schema.videoSegments.lessonId, videoId: schema.videoSegments.videoId }).from(schema.videoSegments);
-  const vids = await db.select({ id: schema.videos.id, source: schema.videos.source }).from(schema.videos);
+  const segs = await db.select({ lessonId: schema.videoSegments.lessonId, videoId: schema.videoSegments.videoId, role: schema.videoSegments.role }).from(schema.videoSegments);
+  const vids = await db.select({ id: schema.videos.id, source: schema.videos.source, unavailable: schema.videos.unavailable }).from(schema.videos);
   return levels.map((l) => ({
     ...l,
     lessons: lessons.filter((x) => x.levelId === l.id).map((x) => {
-      const seg = segs.find((s) => s.lessonId === x.id);
-      return { ...x, questions: qs.filter((q) => q.lessonId === x.id).length, video: vids.find((v) => v.id === seg?.videoId)?.source ?? null };
+      const seg = segs.find((s) => s.lessonId === x.id && s.role === "main");
+      const v = vids.find((v) => v.id === seg?.videoId);
+      return { ...x, questions: qs.filter((q) => q.lessonId === x.id).length, video: v ? (v.unavailable ? `${v.source} (unavailable)` : v.source) : null };
     }),
   }));
 }
@@ -43,10 +44,13 @@ export async function getLessonAdmin(a: Actor, lessonId: string) {
   const [lesson] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
   if (!lesson) return null;
   const segments = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
-  const videos = segments.length ? await db.select().from(schema.videos).where(eq(schema.videos.id, segments[0].videoId)) : [];
+  const videos = segments.length ? await db.select().from(schema.videos).where(inArray(schema.videos.id, segments.map((s) => s.videoId))) : [];
   const questions = await db.select().from(schema.questions).where(eq(schema.questions.lessonId, lessonId));
   const history = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entity, `lesson:${lessonId}`)).orderBy(desc(schema.auditLog.at)).limit(20);
-  return { lesson, segment: segments[0] ?? null, video: videos[0] ?? null, questions, history };
+  const order = ["main", "backup", "second", "second_backup"];
+  const all = segments.map((s) => ({ segment: s, video: videos.find((v) => v.id === s.videoId) ?? null })).sort((x, y) => order.indexOf(x.segment.role) - order.indexOf(y.segment.role));
+  const main = all.find((x) => x.segment.role === "main");
+  return { lesson, segment: main?.segment ?? null, video: main?.video ?? null, videos: all, questions, history };
 }
 
 export const LessonInput = z.object({ title: z.string().trim().min(3).max(120), mins: z.number().int().min(1).max(120), module: z.string().max(60).nullable().optional(), lab: z.enum(["mission", "myths", "xray", "prompt", "hunt", "safe", "agent", "pickopp", "sim", "week"]), status: Status.optional() });
@@ -106,9 +110,11 @@ export const VideoInput = z.object({
   startS: z.number().int().min(0).max(36_000), endS: z.number().int().min(1).max(36_000),
   licence: z.object({ owner: z.string().max(120).optional(), terms: z.string().max(500).optional() }).optional(),
   expiresAt: z.string().date().nullable().optional(), transcript: z.string().max(100_000).optional(),
+  role: z.enum(["main", "second", "backup", "second_backup"]).optional(),
+  title: z.string().max(200).optional(), channel: z.string().max(120).optional(), note: z.string().max(1000).nullable().optional(),
 }).refine((v) => v.endS > v.startS, { message: "The segment must end after it starts." });
 
-/** Add a video by link and set the lesson's segment (start and end). */
+/** Add a video by link and set the lesson's segment (start and end) for a role: main (default), second, backup or second_backup. */
 export async function setLessonVideo(a: Actor, lessonId: string, raw: unknown) {
   can(a, ["content_admin", "content_agent"]);
   const p = VideoInput.parse(raw);
@@ -117,13 +123,38 @@ export async function setLessonVideo(a: Actor, lessonId: string, raw: unknown) {
     const [l] = await db.select({ status: schema.lessons.status }).from(schema.lessons).where(eq(schema.lessons.id, lessonId));
     if (l?.status !== "draft") throw new AdminError(403, "Agents can only change videos on draft lessons.");
   }
-  const [video] = await db.insert(schema.videos).values({ source: p.source, url: p.url, licence: p.licence ?? {}, expiresAt: p.expiresAt ? new Date(p.expiresAt) : null, transcript: p.transcript ?? null }).returning();
-  const [cur] = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
+  const role = p.role ?? "main";
+  const [video] = await db.insert(schema.videos).values({ source: p.source, url: p.url, title: p.title || null, channel: p.channel || null, licence: p.licence ?? {}, expiresAt: p.expiresAt ? new Date(p.expiresAt) : null, transcript: p.transcript ?? null }).returning();
+  const [cur] = await db.select().from(schema.videoSegments).where(and(eq(schema.videoSegments.lessonId, lessonId), eq(schema.videoSegments.role, role)));
+  const fields = { videoId: video.id, startS: p.startS, endS: p.endS, ...(p.note !== undefined ? { note: p.note || null } : {}) };
   const seg = cur
-    ? (await db.update(schema.videoSegments).set({ videoId: video.id, startS: p.startS, endS: p.endS }).where(eq(schema.videoSegments.id, cur.id)).returning())[0]
-    : (await db.insert(schema.videoSegments).values({ lessonId, videoId: video.id, startS: p.startS, endS: p.endS }).returning())[0];
+    ? (await db.update(schema.videoSegments).set(fields).where(eq(schema.videoSegments.id, cur.id)).returning())[0]
+    : (await db.insert(schema.videoSegments).values({ lessonId, role, ...fields }).returning())[0];
   await audit(a, "video", `lesson:${lessonId}`, cur ?? null, { video, seg });
   return { video, seg };
+}
+
+/** Mark a video unavailable (removed, blocked, licence ended) so its lesson plays the backup, or available again. */
+export async function setVideoUnavailable(a: Actor, lessonId: string, videoId: string, unavailable: boolean) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const [seg] = await db.select().from(schema.videoSegments).where(and(eq(schema.videoSegments.lessonId, lessonId), eq(schema.videoSegments.videoId, videoId)));
+  if (!seg) throw new AdminError(403, "That video is not part of this lesson.");
+  const [before] = await db.select().from(schema.videos).where(eq(schema.videos.id, videoId));
+  await db.update(schema.videos).set({ unavailable }).where(eq(schema.videos.id, videoId));
+  await audit(a, "video", `lesson:${lessonId}`, { videoId, unavailable: before?.unavailable ?? false }, { videoId, unavailable });
+}
+
+/** Remove a second or backup video from a lesson. The main video is replaced, never removed. */
+export async function removeLessonVideo(a: Actor, lessonId: string, segmentId: string) {
+  can(a, ["content_admin"]);
+  const db = await getDb();
+  const [seg] = await db.select().from(schema.videoSegments).where(and(eq(schema.videoSegments.id, segmentId), eq(schema.videoSegments.lessonId, lessonId)));
+  if (!seg) throw new AdminError(403, "Unknown video.");
+  if (seg.role === "main") throw new AdminError(403, "Replace the main video instead of removing it.");
+  await db.update(schema.questions).set({ segmentId: null }).where(eq(schema.questions.segmentId, seg.id));
+  await db.delete(schema.videoSegments).where(eq(schema.videoSegments.id, seg.id));
+  await audit(a, "video", `lesson:${lessonId}`, seg, null);
 }
 
 export const QuestionInput = z.object({
@@ -136,7 +167,7 @@ export async function saveQuestion(a: Actor, lessonId: string, raw: unknown, que
   can(a, ["content_admin", "content_agent"]);
   const p = QuestionInput.parse(raw);
   const db = await getDb();
-  const [seg] = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, lessonId));
+  const [seg] = await db.select().from(schema.videoSegments).where(and(eq(schema.videoSegments.lessonId, lessonId), eq(schema.videoSegments.role, "main")));
   if (!seg) throw new AdminError(403, "Add the lesson's video segment first.");
   if (p.tsS < seg.startS || p.tsS > seg.endS) throw new AdminError(403, `The timestamp must be inside the segment (${seg.startS}s to ${seg.endS}s).`);
   const values = { lessonId, segmentId: seg.id, text: p.text, options: p.options, answer: p.answer, explanation: p.explanation, tsS: p.tsS, status: statusFor(a, p.status) };

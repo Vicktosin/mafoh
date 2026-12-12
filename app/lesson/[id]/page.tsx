@@ -42,8 +42,8 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
       <LessonPlayer
         lesson={{ id: L.lesson.id, title: L.lesson.title, mins: L.lesson.mins, lab: L.lesson.lab, order: L.lesson.order, level: L.level.code, levelN: L.level.n, count: L.level.count, next: L.next, habit: L.lesson.habit, outcome: L.lesson.outcome, missionId: L.lesson.missionId }}
         def={{ pv: def?.pv ?? null, sim: def?.sim ?? null }}
-        segment={L.segments[0] ?? null}
-        questions={L.questions.map((q) => ({ id: q.id, text: q.text, options: q.options, tsS: q.tsS }))}
+        segments={L.segments}
+        questions={L.questions.map((q) => ({ id: q.id, text: q.text, options: q.options, tsS: q.tsS, segmentId: q.segmentId }))}
         progress={L.progress}
         biz={{ name: s.biz?.name ?? "Your business", type: s.biz?.type ?? answers.type ?? 7 }}
         opps={opportunities(answers).map((o) => ({ id: o.id, title: o.title, impact: o.impact, effort: o.effort }))}

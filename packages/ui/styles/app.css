@@ -37,6 +37,8 @@
 
 /* Lesson */
 .video{aspect-ratio:16/9;width:100%;border-radius:22px;background:var(--deep);display:grid;place-items:center;position:relative;overflow:hidden;border:0;cursor:pointer}
+.video.yt{display:block;cursor:auto}
+.video.yt iframe{width:100%;height:100%;border:0;display:block}
 .video .note{position:absolute;left:14px;bottom:10px;color:var(--on-deep);font-size:12px;opacity:.8}
 .video .vbar{position:absolute;left:0;bottom:0;height:5px;background:var(--coral);transition:width 1.2s linear}
 .steps{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}

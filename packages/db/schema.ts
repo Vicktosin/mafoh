@@ -181,6 +181,11 @@ export const videos = pgTable("videos", {
   licence: jsonb("licence").notNull().default({}),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   transcript: text("transcript"),
+  /** Shown to learners as the credit line, e.g. "IBM Technology". */
+  title: text("title"),
+  channel: text("channel"),
+  /** Admin marks a video unavailable (removed, blocked, licence ended); the lesson then plays its backup. */
+  unavailable: boolean("unavailable").notNull().default(false),
 });
 
 export const videoSegments = pgTable("video_segments", {
@@ -190,6 +195,10 @@ export const videoSegments = pgTable("video_segments", {
   startS: integer("start_s").notNull(),
   endS: integer("end_s").notNull(),
   captionsKey: text("captions_key"),
+  /** main: plays first · second: plays after main · backup: hidden until the main video is marked unavailable. */
+  role: text("role").notNull().default("main"),
+  /** Text shown under the video: covers points the video does not. */
+  note: text("note"),
 });
 
 export const questions = pgTable("questions", {

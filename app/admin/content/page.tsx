@@ -13,7 +13,7 @@ async function Inner() {
     return (
       <>
         <h1 style={{ fontSize: 28 }}>Levels and lessons</h1>
-        <p className="soft">Edit lessons, add licensed videos with their segment, and write questions from the video. Learners only see published lessons.</p>
+        <p className="soft">Edit lessons, add YouTube videos (embedded, never uploaded) with the part to play, and write questions from the video. Learners only see published lessons.</p>
         {levels.map((l) => (
           <div key={l.id} className="card stack" style={{ gap: 6 }}>
             <div className="row between">

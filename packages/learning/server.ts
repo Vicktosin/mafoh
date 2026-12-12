@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { getDb, schema } from "@mafoh/db/client";
+import { playableSegments } from "./playable";
 import { FREE_LESSONS, PASS_MARK, challengeLessonIndexes, type LevelCode } from "./content";
 
 export async function roadmap(userId: string, paid: boolean) {
@@ -42,7 +43,7 @@ export async function lessonFor(userId: string, lessonId: string, paid: boolean)
     lesson: { id: l.id, title: l.title, mins: l.mins, lab: l.lab, labConfig: l.labConfig, order: l.order, module: l.module, habit: l.habit, outcome: l.outcome, missionId: l.missionId },
     level: { code: lvl.code as LevelCode, n: lvl.n, name: lvl.name, count: siblings.length },
     next: siblings.find((x) => x.order === l.order + 1)?.id ?? null,
-    segments: segs.map((s) => ({ id: s.id, startS: s.startS, endS: s.endS, video: vids.find((v) => v.id === s.videoId) ? { source: vids.find((v) => v.id === s.videoId)!.source, url: vids.find((v) => v.id === s.videoId)!.url } : null })),
+    segments: playableSegments(segs, vids),
     questions: qs, // answers are never sent to the client
     progress: { step: p?.step ?? 0, videoPosS: p?.videoPosS ?? 0, done: !!p?.doneAt },
   };

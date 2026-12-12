@@ -36,7 +36,7 @@ export default function Curriculum() {
       <div className="card stack" style={{ gap: 12 }}>
         <strong style={{ fontSize: 18 }}>How every lesson works</strong>
         <div className="sims">
-          {[["1", "Watch a short video", "5 to 12 minutes, from licensed creators"], ["2", "Answer questions from it", "Each question points to the moment in the video"], ["3", "Practise on your own business", "A mission in the simulator, with your products and prices"]].map(([n, t, d]) => (
+          {[["1", "Watch a short video", "5 to 12 minutes, hand-picked from trusted experts on YouTube"], ["2", "Answer questions from it", "Each question points to the moment in the video"], ["3", "Practise on your own business", "A mission in the simulator, with your products and prices"]].map(([n, t, d]) => (
             <div key={n} className="row nowrap" style={{ alignItems: "flex-start", gap: 10 }}>
               <span className="gd-jn" aria-hidden="true">{n}</span>
               <span className="stack" style={{ gap: 2 }}><strong>{t}</strong><span className="soft small">{d}</span></span>

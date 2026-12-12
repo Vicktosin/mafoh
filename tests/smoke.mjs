@@ -88,7 +88,7 @@ const lessonIds = [...new Set([...lvl.text.matchAll(/\/lesson\/([0-9a-f-]{36})/g
 check("Level 1 lists 12 lessons", lessonIds.length === 12, String(lessonIds.length));
 const lp = await get(`/lesson/${lessonIds[0]}`);
 const qid = lp.text.match(/\\?"id\\?":\\?"([0-9a-f-]{36})\\?",\\?"text\\?":\\?"What does today/)?.[1];
-check("lesson page carries its question from the video", !!qid && lp.text.includes("Licensed creator video plays here"));
+check("lesson page carries its question from the video", !!qid && lp.text.includes("youtu.be/mUw27wG7uFA"));
 if (qid) {
   const wrong = await action(`/lesson/${lessonIds[0]}`, "answerAction", lessonIds[0], qid, 0);
   const right = await action(`/lesson/${lessonIds[0]}`, "answerAction", lessonIds[0], qid, 1);
