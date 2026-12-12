@@ -8,6 +8,7 @@ import { track } from "@mafoh/engagement/analytics";
 import { completeSignupAction, testLoginAction } from "../actions/auth";
 import { EmailCode, GoogleButton, OrLine } from "../components/auth";
 import { authError, callbackUrl, supabase, supabaseReady } from "../lib/supabase-browser";
+import { PasswordInput } from "../components/password-input";
 
 /**
  * Step 2 of the funnel: create the account that saves the Check-up. Nothing about the business here: the map is
@@ -80,7 +81,7 @@ export default function Signup() {
             </label>
             {supabaseReady
               ? <label className="fl">Password
-                  <input ref={pwRef} className="inp" type="password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); if (err?.field === "password") setErr(null); }} placeholder="At least 8 characters" aria-invalid={err?.field === "password"} style={red("password")} onKeyDown={(e) => { if (e.key === "Enter") void start(); }} />
+                  <PasswordInput ref={pwRef} className="inp" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); if (err?.field === "password") setErr(null); }} placeholder="At least 8 characters" aria-invalid={err?.field === "password"} style={red("password")} onKeyDown={(e) => { if (e.key === "Enter") void start(); }} />
                   {fieldErr("password")}
                 </label>
               : <p className="soft small">Development: Supabase is not set up, so this is a test sign-up with no password.</p>}

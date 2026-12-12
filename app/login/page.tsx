@@ -7,6 +7,7 @@ import { BackLink } from "@mafoh/ui/prefs";
 import { afterSignInAction, testLoginAction } from "../actions/auth";
 import { EmailCode, GoogleButton, OrLine } from "../components/auth";
 import { authError, supabase, supabaseReady } from "../lib/supabase-browser";
+import { PasswordInput } from "../components/password-input";
 
 export default function Login() {
   const router = useRouter();
@@ -68,7 +69,7 @@ export default function Login() {
           )}
           <label className="fl">Email<input className="inp" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" /></label>
           {supabaseReady
-            ? <label className="fl">Password<input className="inp" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} /></label>
+            ? <label className="fl">Password<PasswordInput className="inp" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void go(); }} /></label>
             : <p className="soft small">Development: Supabase is not set up, so this is a test log-in with no password.</p>}
           <div className="err" role="alert">{err}</div>
           <button className="btn btn-primary btn-block" disabled={busy} onClick={go}>Log in</button>

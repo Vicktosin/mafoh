@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { setApiKeyAction, setFlagAction, setPriceAction, setSettingAction } from "../../actions/admin";
+import { PasswordInput } from "../../components/password-input";
 
 type Tiers = Record<"strong" | "fast", { main: string; backup: string }>;
 const NUMS: [string, string, (v: number) => string][] = [
@@ -54,7 +55,7 @@ export function SettingsView({ settings, flags, prices, keys }: { settings: Reco
       <div className="card stack" style={{ gap: 10 }}>
         <strong>AI provider key</strong>
         <span className="soft small">Stored encrypted. The audit log records only that it changed. {keys.find((k) => k.key === "anthropic") ? `Anthropic key set ${new Date(keys.find((k) => k.key === "anthropic")!.updatedAt).toLocaleDateString("en-NG")}.` : "No key set: every agent uses the practice model."}</span>
-        <div className="row nowrap"><input className="inp" type="password" autoComplete="off" placeholder="Anthropic API key" value={key} onChange={(e) => setKey(e.target.value)} /><button className="btn btn-secondary btn-sm" onClick={async () => { done(await setApiKeyAction("anthropic", key)); setKey(""); }}>Save key</button></div>
+        <div className="row nowrap"><PasswordInput grow className="inp" autoComplete="off" placeholder="Anthropic API key" value={key} onChange={(e) => setKey(e.target.value)} /><button className="btn btn-secondary btn-sm" onClick={async () => { done(await setApiKeyAction("anthropic", key)); setKey(""); }}>Save key</button></div>
       </div>
 
       <div className="card stack" style={{ gap: 10 }}>

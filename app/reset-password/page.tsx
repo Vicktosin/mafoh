@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Foh, Logo } from "@mafoh/ui";
 import { afterSignInAction } from "../actions/auth";
 import { authError, supabase, supabaseReady } from "../lib/supabase-browser";
+import { PasswordInput } from "../components/password-input";
 
 /** Opened from the password reset email (through /auth/callback, which signs the person in). */
 export default function ResetPassword() {
@@ -29,8 +30,8 @@ export default function ResetPassword() {
       <div className="spacer" />
       <Foh mood="calm" size={88} />
       <h1 style={{ fontSize: 30 }}>Choose a new password</h1>
-      <label className="fl">New password<input className="inp" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
-      <label className="fl">Type it again<input className="inp" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+      <label className="fl">New password<PasswordInput className="inp" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" /></label>
+      <label className="fl">Type it again<PasswordInput className="inp" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
       <div className="err" role="alert">{err}</div>
       <button className="btn btn-primary btn-block" disabled={busy} onClick={save}>Save my new password</button>
       <div className="spacer" />
