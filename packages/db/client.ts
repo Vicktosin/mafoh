@@ -23,7 +23,10 @@ async function init(): Promise<DB> {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
     const postgres = (await import("postgres")).default;
-    const pg = drizzle(postgres(url, { max: 5, prepare: false }), { schema });
+    const debug = process.env.MAFOH_DB_DEBUG === "1"
+      ? (conn: number, q: string) => console.log(`[db ${new Date().toISOString().slice(11, 23)} c${conn}] ${q.replace(/\s+/g, " ").slice(0, 110)}`)
+      : undefined;
+    const pg = drizzle(postgres(url, { max: 5, prepare: false, debug }), { schema });
     await migrate(pg, { migrationsFolder });
     // Supabase also serves the public schema to browsers through its Data API (with the publishable key).
     // Row level security with no policies shuts that door; this server connects as the table owner, which RLS

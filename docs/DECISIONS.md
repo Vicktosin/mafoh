@@ -13,6 +13,9 @@ Drizzle has a small runtime, typed queries and SQL-first migrations. Locally the
 PGlite (Postgres compiled to WebAssembly, stored in `.data/pglite`), so a developer needs no
 database install or Docker. In staging and production `DATABASE_URL` points to Neon (preferred:
 serverless, branches per preview) or Supabase; the same schema and migrations apply.
+On Supabase, use the session pooler (port 5432), not the transaction pooler (port 6543): postgres.js sends several
+queries down one connection without waiting, and the transaction pooler stalls on that (measured 12 December 2026:
+12 parallel queries never answered on 6543, 1.1 s on 5432).
 
 ## D3. Supabase Auth for sign-in (revised 12 December 2026)
 Founder: use Supabase Auth, as in the founder's other apps, not SMS codes. The first build used phone codes through

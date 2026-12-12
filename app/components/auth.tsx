@@ -50,19 +50,19 @@ export function EmailCode({ email, onVerified, onBack }: { email: string; onVeri
   const resend = async () => {
     setErr(""); setNote("");
     const { error } = await supabase().auth.resend({ type: "signup", email });
-    if (error) setErr(authError(error.message)); else setNote("We sent a new code.");
+    if (error) setErr(authError(error.message)); else setNote("We sent the email again.");
   };
   return (
     <div className="stack" style={{ gap: 12 }}>
-      <p className="soft">We sent a code to <strong>{email}</strong>. Enter it below, or tap the link in the email.</p>
-      <label className="fl">6-digit code
+      <p className="soft">We sent an email to <strong>{email}</strong>. Tap the link in it on this device to confirm your email. Can&apos;t find it? Check your spam folder.</p>
+      <label className="fl">Or, if the email shows a 6-digit code, enter it here
         <input className="inp" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="000000" autoComplete="one-time-code" />
       </label>
       {note && <span className="small" role="status">{note}</span>}
       <div className="err" role="alert">{err}</div>
       <button className="btn btn-primary btn-block" disabled={busy} onClick={verify}>Confirm my email</button>
       <div className="row between">
-        <button className="btn btn-ghost btn-sm" onClick={resend}>Send a new code</button>
+        <button className="btn btn-ghost btn-sm" onClick={resend}>Send the email again</button>
         <button className="btn btn-ghost btn-sm" onClick={onBack}>Use a different email</button>
       </div>
     </div>
