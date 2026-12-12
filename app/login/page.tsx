@@ -5,10 +5,13 @@ import { useState } from "react";
 import { Foh, Logo } from "@mafoh/ui";
 import { BackLink } from "@mafoh/ui/prefs";
 import { loginAction, sendCodeAction } from "../actions/auth";
+import { PhoneField, fullPhone } from "../components/phone-field";
 
 export default function Login() {
   const router = useRouter();
-  const [phone, setPhone] = useState("");
+  const [local, setLocal] = useState("");
+  const [dial, setDial] = useState("234");
+  const phone = fullPhone(dial, local);
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [dev, setDev] = useState(false);
@@ -34,10 +37,7 @@ export default function Login() {
       <Foh mood="calm" size={88} />
       <h1 style={{ fontSize: 30 }}>Welcome back</h1>
       <p className="soft">Log in with the phone number you signed up with.</p>
-      <label className="fl">Phone number
-        <span className="row nowrap" style={{ gap: 8 }}><span className="inp" style={{ width: "auto", flex: "none" }}>+234</span>
-          <input className="inp" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="803 000 0000" disabled={sent} /></span>
-      </label>
+      <PhoneField dial={dial} onDial={setDial} value={local} onChange={setLocal} disabled={sent} autoComplete="tel" />
       {sent && <label className="fl">Enter the 6-digit code<input className="inp" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder={dev ? "Development: any 6 digits" : "6 digits"} autoComplete="one-time-code" /></label>}
       <div className="err" role="alert">{err}</div>
       <button className="btn btn-primary btn-block" disabled={busy} onClick={go}>{sent ? "Log in" : "Send my code"}</button>

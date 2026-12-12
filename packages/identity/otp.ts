@@ -12,12 +12,34 @@ const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_HOUR = 5;
 const hash = (phone: string, code: string) => createHash("sha256").update(`${phone}:${code}:${process.env.SESSION_SECRET ?? "dev"}`).digest("hex");
 
-/** Normalise a Nigerian number to +234XXXXXXXXXX. Returns null if invalid. */
-export function normalisePhone(input: string): string | null {
-  let d = String(input).replace(/\D/g, "");
+function nigerian(digits: string): string | null {
+  let d = digits;
   if (d.startsWith("234")) d = d.slice(3);
   if (d.startsWith("0")) d = d.slice(1);
   return d.length === 10 ? `+234${d}` : null;
+}
+
+/**
+ * Normalise a phone number to E.164 (+CCNNNN...). Returns null if invalid.
+ * - "+44 07911 123456" (country code, a space, then the local number): the local trunk 0 is dropped.
+ * - "+447911123456" or "00447911123456": taken as a full international number.
+ * - No "+" (older clients, Nigerian habit): read as a Nigerian number, so "0803 000 0000" still works.
+ */
+export function normalisePhone(input: string): string | null {
+  const raw = String(input).trim();
+  const split = raw.match(/^\+(\d{1,3})\s+(.+)$/);
+  if (split) {
+    if (split[1] === "234") return nigerian(split[2].replace(/\D/g, ""));
+    const local = split[2].replace(/\D/g, "").replace(/^0+/, "");
+    const d = split[1] + local;
+    return local.length >= 4 && d.length >= 8 && d.length <= 15 ? `+${d}` : null;
+  }
+  if (raw.startsWith("+") || raw.startsWith("00")) {
+    const d = raw.replace(/\D/g, "").replace(/^00/, "");
+    if (d.startsWith("234")) return nigerian(d);
+    return d.length >= 8 && d.length <= 15 && !d.startsWith("0") ? `+${d}` : null;
+  }
+  return nigerian(raw.replace(/\D/g, ""));
 }
 
 /**
@@ -41,7 +63,7 @@ export async function sendOtp(phone: string): Promise<{ ok: true } | { ok: false
   const res = await fetch("https://api.ng.termii.com/api/sms/otp/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ api_key: process.env.TERMII_API_KEY, to: phone.replace("+", ""), from: process.env.TERMII_SENDER_ID ?? "Mafoh", channel: "dnd", type: "plain", sms: `Your Mafoh code is ${code}. It expires in 10 minutes.` }),
+    body: JSON.stringify({ api_key: process.env.TERMII_API_KEY, to: phone.replace("+", ""), from: process.env.TERMII_SENDER_ID ?? "Mafoh", channel: phone.startsWith("+234") ? "dnd" : "generic", type: "plain", sms: `Your Mafoh code is ${code}. It expires in 10 minutes.` }),
   }).catch(() => null);
   return res?.ok ? { ok: true } : { ok: false, error: "We could not send the code. Check the number and try again." };
 }

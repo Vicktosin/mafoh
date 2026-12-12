@@ -10,10 +10,11 @@ import { attachCheckups } from "@mafoh/funnel/server";
 import { upsertBusiness } from "@mafoh/business/server";
 
 type R = { ok: true; dev?: boolean } | { error: string };
+const PHONE_ERR = "Check your phone number: pick your country, then type your number, like 803 000 0000 in Nigeria.";
 
 export async function sendCodeAction(phoneRaw: unknown, purpose: "signup" | "login"): Promise<R> {
   const phone = normalisePhone(String(phoneRaw ?? ""));
-  if (!phone) return { error: "Enter a phone number with 10 digits, like 803 000 0000." };
+  if (!phone) return { error: PHONE_ERR };
   const existing = await findUserByPhone(phone);
   if (purpose === "login" && !existing) return { error: "We could not find an account with this number. Take the free Check-up or start for your career to sign up." };
   if (purpose === "signup" && existing) return { error: "This number already has an account. Log in instead." };
@@ -37,7 +38,7 @@ export async function signupAction(raw: unknown): Promise<R> {
   const d = p.data;
   if (d.biz && !d.bizName) return { error: "Add your business name." };
   const phone = normalisePhone(d.phone);
-  if (!phone) return { error: "Enter a phone number with 10 digits, like 803 000 0000." };
+  if (!phone) return { error: PHONE_ERR };
   if (!(await verifyOtp(phone, d.code))) return { error: "That code is not right or has expired. Try again or resend it." };
   if (await findUserByPhone(phone)) return { error: "This number already has an account. Log in instead." };
   const u = await createUser({ phone, name: d.name, goal: d.goal, marketing: { whatsapp: d.waOptIn, sms: d.smsOptIn } });
@@ -53,7 +54,7 @@ export async function signupAction(raw: unknown): Promise<R> {
 
 export async function loginAction(phoneRaw: unknown, codeRaw: unknown): Promise<R> {
   const phone = normalisePhone(String(phoneRaw ?? ""));
-  if (!phone) return { error: "Enter a phone number with 10 digits." };
+  if (!phone) return { error: PHONE_ERR };
   if (!/^\d{6}$/.test(String(codeRaw))) return { error: "Enter the 6-digit code." };
   const u = await findUserByPhone(phone);
   if (!u || u.deletedAt) return { error: "We could not find an account with this number." };
