@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { usd } from "@mafoh/shared/format";
 import { Skeleton } from "@mafoh/ui/shell";
 import { overview } from "@mafoh/admin/api";
 import { adminGate, kobo } from "./ui";
@@ -10,7 +11,7 @@ async function Inner() {
       ["Check-ups started", String(o.checkups), "All time"],
       ["Check-ups completed", String(o.completed), "All time"],
       ["Learners", String(o.signups), "Signed up"],
-      ["Payments", String(o.paid), `${kobo(o.revenueKobo)} revenue`],
+      ["Payments", String(o.paid), `${kobo(o.revenueKobo)}${o.revenueUsdCents ? ` + ${usd(o.revenueUsdCents / 100)}` : ""} revenue`],
       ["Check-up to paid", `${o.conversion}%`, "Completed Check-ups that paid"],
       ["Practice runs", String(o.runsWeek), "Last 7 days"],
       ["AI cost today", kobo(o.aiTodayKobo), `${kobo(o.aiWeekKobo)} this week`],

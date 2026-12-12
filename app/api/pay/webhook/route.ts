@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { handleWebhook, verifyWebhookSignature } from "@mafoh/billing/server";
 
-const Event = z.object({ event: z.string(), data: z.object({ reference: z.string().max(80), amount: z.number().int(), status: z.string() }).passthrough() });
+const Event = z.object({ event: z.string(), data: z.object({ reference: z.string().max(80), amount: z.number().int(), status: z.string(), currency: z.string().max(3).optional() }).passthrough() });
 
 /** Paystack webhook (spec 12): signature verified, idempotent by reference. */
 export async function POST(req: Request) {

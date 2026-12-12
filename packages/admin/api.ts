@@ -246,14 +246,28 @@ export async function setFlag(a: Actor, key: string, on: boolean) {
   await audit(a, "flag", `flag:${key}`, before.value, on);
 }
 
-export async function setPrice(a: Actor, product: string, amountKobo: number, active: boolean) {
+const PriceExtra = z.object({
+  listKobo: z.number().int().min(10_000).max(100_000_000).nullable().optional(),
+  amountUsdCents: z.number().int().min(100).max(10_000_000).nullable().optional(),
+  listUsdCents: z.number().int().min(100).max(10_000_000).nullable().optional(),
+});
+
+/**
+ * Set a product's price. Naira is required; the "was" price and the US dollar prices are optional
+ * (null clears them; a product with no dollar price is sold only in naira).
+ */
+export async function setPrice(a: Actor, product: string, amountKobo: number, active: boolean, extra: unknown = {}) {
   can(a, []);
   const amt = z.number().int().min(10_000).max(100_000_000).parse(amountKobo);
+  const x = PriceExtra.parse(extra);
+  if (x.listKobo != null && x.listKobo < amt) throw new AdminError(403, "The \"was\" price in naira must be higher than the price.");
+  if (x.listUsdCents != null && (x.amountUsdCents == null || x.listUsdCents < x.amountUsdCents)) throw new AdminError(403, "The \"was\" price in dollars needs a dollar price below it.");
   const db = await getDb();
   const [before] = await db.select().from(schema.prices).where(eq(schema.prices.product, product));
   if (!before) throw new AdminError(403, "Unknown product.");
-  await db.update(schema.prices).set({ amountKobo: amt, active }).where(eq(schema.prices.product, product));
-  await audit(a, "price", `price:${product}`, before, { amountKobo: amt, active });
+  const next = { amountKobo: amt, active, ...x };
+  await db.update(schema.prices).set(next).where(eq(schema.prices.product, product));
+  await audit(a, "price", `price:${product}`, before, next);
 }
 
 /** API keys are stored encrypted; the audit log records that a key changed, never the key. */
@@ -288,7 +302,7 @@ export async function learnerDetail(a: Actor, userId: string) {
   const ents = await db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, userId));
   const [runs] = await db.select({ n: count() }).from(schema.runs).where(eq(schema.runs.userId, userId));
   await audit(a, "view", `learner:${userId}`, null, null);
-  return { user: u, lessonsTouched: done.n, certs, payments: pays.map((p) => ({ reference: p.reference, product: p.product, amountKobo: p.amountKobo, status: p.status, createdAt: p.createdAt })), entitlements: ents, runs: runs.n };
+  return { user: u, lessonsTouched: done.n, certs, payments: pays.map((p) => ({ reference: p.reference, product: p.product, amountKobo: p.amountKobo, currency: p.currency, status: p.status, createdAt: p.createdAt })), entitlements: ents, runs: runs.n };
 }
 
 /** Fix access: grant the Business plan by hand (for example after a bank transfer outside Paystack). Audited. */
@@ -320,14 +334,15 @@ export async function overview(a: Actor) {
     one(db.select({ n: count() }).from(schema.checkups).where(gte(schema.checkups.completedAt, new Date(0)))),
     one(db.select({ n: count() }).from(schema.users).where(eq(schema.users.role, "learner"))),
     one(db.select({ n: count() }).from(schema.payments).where(eq(schema.payments.status, "success"))),
-    one(db.select({ n: sum(schema.payments.amountKobo) }).from(schema.payments).where(eq(schema.payments.status, "success"))),
+    one(db.select({ n: sum(schema.payments.amountKobo) }).from(schema.payments).where(and(eq(schema.payments.status, "success"), eq(schema.payments.currency, "NGN")))),
     one(db.select({ n: count() }).from(schema.runs).where(gte(schema.runs.startedAt, week))),
     one(db.select({ n: sum(schema.aiCalls.costKobo) }).from(schema.aiCalls).where(gte(schema.aiCalls.createdAt, day))),
     one(db.select({ n: sum(schema.aiCalls.costKobo) }).from(schema.aiCalls).where(gte(schema.aiCalls.createdAt, week))),
     one(db.select({ n: count() }).from(schema.guardChecks).where(and(eq(schema.guardChecks.verdict, "block"), gte(schema.guardChecks.at, week)))),
   ]);
   const aiErrors = await one(db.select({ n: count() }).from(schema.aiCalls).where(and(eq(schema.aiCalls.ok, false), gte(schema.aiCalls.createdAt, week))));
-  return { checkups, completed, signups, paid, revenueKobo: revenue, conversion: completed ? Math.round((paid / completed) * 1000) / 10 : 0, runsWeek, aiTodayKobo: aiToday, aiWeekKobo: aiWeek, aiErrors, guardBlocks };
+  const revenueUsdCents = await one(db.select({ n: sum(schema.payments.amountKobo) }).from(schema.payments).where(and(eq(schema.payments.status, "success"), eq(schema.payments.currency, "USD"))));
+  return { checkups, completed, signups, paid, revenueKobo: revenue, revenueUsdCents, conversion: completed ? Math.round((paid / completed) * 1000) / 10 : 0, runsWeek, aiTodayKobo: aiToday, aiWeekKobo: aiWeek, aiErrors, guardBlocks };
 }
 
 export async function auditLogPage(a: Actor, page = 0) {

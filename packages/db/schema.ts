@@ -452,6 +452,9 @@ export const prices = pgTable("prices", {
   product: text("product").primaryKey(), // biz | biz_inst | L1 | L2 | BL3 | CL3
   amountKobo: integer("amount_kobo").notNull(),
   listKobo: integer("list_kobo"),
+  /** US dollar price in cents for buyers outside Nigeria (paid by card through Paystack). Null: not sold in dollars. */
+  amountUsdCents: integer("amount_usd_cents"),
+  listUsdCents: integer("list_usd_cents"),
   parts: integer("parts").notNull().default(1),
   active: boolean("active").notNull().default(true),
 });
@@ -462,7 +465,9 @@ export const payments = pgTable("payments", {
   reference: text("reference").notNull().unique(),
   product: text("product").notNull(),
   part: integer("part").notNull().default(1),
+  /** Amount in the smallest unit of `currency`: kobo for NGN, cents for USD. */
   amountKobo: integer("amount_kobo").notNull(),
+  currency: text("currency").notNull().default("NGN"), // NGN | USD
   status: text("status").notNull().default("initialised"), // initialised | success | failed | refunded
   raw: jsonb("raw"),
   createdAt: created(),

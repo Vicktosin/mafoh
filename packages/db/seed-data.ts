@@ -22,6 +22,8 @@ export const DEFAULT_FLAGS: Record<string, unknown> = {
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
   "challenge.retry_wait_minutes": 10,
   "referral.discount_kobo": 100_000,
+  // Invite discount for buyers paying in US dollars, in cents.
+  "referral.discount_usd_cents": 100,
   // Model adapter (decision D10). With no provider key both tiers use the built-in practice model.
   "ai.tiers": { strong: { main: "practice:rules-v1", backup: "practice:rules-v1" }, fast: { main: "practice:rules-v1", backup: "practice:rules-v1" } },
   // Kobo per million tokens per "provider:model". Set by admin when a provider is added; paid models without a price are refused.

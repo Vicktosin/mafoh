@@ -5,7 +5,7 @@ import { Foh, Icon, Logo } from "@mafoh/ui";
 import { ThemeButton } from "@mafoh/ui/prefs";
 import { HABITS, LEVELS, LEVEL_ORDER, type Habit } from "@mafoh/learning/curriculum";
 import { getPrice } from "@mafoh/billing/server";
-import { naira } from "@mafoh/shared/format";
+import { naira, usd } from "@mafoh/shared/format";
 import { CurriculumTracker, LevelDetails, CtaLink } from "./client";
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ const HABIT_CHIP: Record<string, string> = { Choose: "sun", Tell: "lilac", Check
 
 async function Price() {
   const p = await getPrice("biz").catch(() => null);
-  return <>{naira((p?.amountKobo ?? 4_500_000) / 100)}</>;
+  return <>{naira((p?.amountKobo ?? 4_500_000) / 100)}{p?.amountUsdCents ? ` (${usd(p.amountUsdCents / 100)} outside Nigeria)` : ""}</>;
 }
 
 /** Public curriculum page (phase 2, part 6). No login. Video briefs and search terms are never shown here. */

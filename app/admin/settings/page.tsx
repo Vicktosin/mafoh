@@ -13,7 +13,7 @@ async function Inner() {
         <SettingsView
           settings={Object.fromEntries(d.settings.map((s) => [s.key, s.value]))}
           flags={d.flags.map((f) => ({ key: f.key, on: Boolean(f.value) }))}
-          prices={d.prices.map((p) => ({ product: p.product, amountKobo: p.amountKobo, active: p.active }))}
+          prices={d.prices.map((p) => ({ product: p.product, amountKobo: p.amountKobo, listKobo: p.listKobo, amountUsdCents: p.amountUsdCents, listUsdCents: p.listUsdCents, active: p.active }))}
           keys={d.keys.map((k) => ({ key: k.key, updatedAt: k.updatedAt.toISOString() }))}
         />
       </>

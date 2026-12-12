@@ -17,7 +17,7 @@ export type AnalyticsEvent =
   | ["signup_completed", { method: string }]
   | ["paywall_viewed", Record<string, never>]
   | ["payment_started", { plan: string }]
-  | ["payment_succeeded", { plan: string; amount: number }]
+  | ["payment_succeeded", { plan: string; amount: number; currency?: string }]
   | ["payment_failed", { reason: string }]
   | ["low_data_toggled", { on: boolean }]
   | ["curriculum_viewed", Record<string, never>]

@@ -15,6 +15,13 @@
       "when": 1796919824488,
       "tag": "0001_video_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796921559044,
+      "tag": "0002_usd_prices",
+      "breakpoints": true
     }
   ]
 }

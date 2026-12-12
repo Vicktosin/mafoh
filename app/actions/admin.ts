@@ -66,7 +66,7 @@ export async function updateMissionAction(id: string, input: unknown) { return r
 /* ---------- settings (super admin) ---------- */
 export async function setSettingAction(key: string, value: unknown) { return run([], (a) => api.setSetting(a, key, value), "/admin/settings"); }
 export async function setFlagAction(key: string, on: boolean) { return run([], (a) => api.setFlag(a, key, on), "/admin/settings"); }
-export async function setPriceAction(product: string, kobo: number, active: boolean) { return run([], (a) => api.setPrice(a, product, kobo, active), "/admin/settings"); }
+export async function setPriceAction(product: string, kobo: number, active: boolean, extra: unknown = {}) { return run([], (a) => api.setPrice(a, product, kobo, active, extra), "/admin/settings"); }
 export async function setApiKeyAction(key: string, value: string) { return run([], (a) => api.setApiKey(a, key, value), "/admin/settings"); }
 
 /* ---------- learners ---------- */

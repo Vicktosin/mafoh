@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@mafoh/ui/shell";
 import { learnerDetail } from "@mafoh/admin/api";
-import { adminGate, kobo, when } from "../../ui";
+import { adminGate, when } from "../../ui";
+import { money } from "@mafoh/shared/format";
 import { LearnerActions } from "./actions";
 
 async function Inner({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,7 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
         </div>
         <div className="card stack" style={{ gap: 6 }}>
           <strong>Payments</strong>
-          {d.payments.length ? d.payments.map((p) => <span key={p.reference} className="small">{when(p.createdAt)} · {p.product} · {kobo(p.amountKobo)} · <strong>{p.status}</strong> · {p.reference}</span>) : <span className="soft small">No payments.</span>}
+          {d.payments.length ? d.payments.map((p) => <span key={p.reference} className="small">{when(p.createdAt)} · {p.product} · {money(p.amountKobo, p.currency)} · <strong>{p.status}</strong> · {p.reference}</span>) : <span className="soft small">No payments.</span>}
         </div>
         <p className="soft small">Business data (uploads, prices, customers) stays private and is not shown here. Opening this page is recorded in the audit log.</p>
         <LearnerActions id={id} paid={paid} role={d.user.role} />
