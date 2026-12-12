@@ -1,0 +1,9 @@
+# Never upload local data, secrets or build output; Vercel builds from source.
+.data
+.env*
+.next
+node_modules
+tests
+test-results
+playwright-report
+*.tsbuildinfo
