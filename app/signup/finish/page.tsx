@@ -6,9 +6,8 @@ import { Foh, Logo } from "@mafoh/ui";
 import { useFunnel } from "@mafoh/funnel/store";
 import { track } from "@mafoh/engagement/analytics";
 import { completeSignupAction } from "../../actions/auth";
-import { clearSignupOpts, readSignupOpts } from "../../components/auth";
 
-/** After Google sign-in or the email confirmation link: save the account, business and Check-up, then continue. */
+/** After Google sign-in or the email confirmation link: save the account and Check-up, then continue. */
 export default function SignupFinish() {
   const { s, ready } = useFunnel();
   const router = useRouter();
@@ -17,13 +16,14 @@ export default function SignupFinish() {
 
   const run = useCallback(async () => {
     setErr("");
-    const o = readSignupOpts();
-    const r = await completeSignupAction({ name: s.ownerName || undefined, bizName: s.bizName || undefined, phone: o.phone || undefined, goal: s.goal, answers: { type: s.answers.type ?? null, size: s.answers.size ?? null, channels: s.answers.channels }, waOptIn: o.wa, smsOptIn: o.sms });
+    const r = await completeSignupAction({ goal: s.goal, answers: { type: s.answers.type ?? null, size: s.answers.size ?? null, channels: s.answers.channels } });
     if ("error" in r) return setErr(r.error);
-    clearSignupOpts();
     if (r.created) track("signup_completed", { method: "google_or_link" });
-    const next = new URLSearchParams(location.search).get("next");
-    router.replace(next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/signup") ? next : r.created ? "/welcome/twin" : "/home");
+    const n = new URLSearchParams(location.search).get("next");
+    const next = n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/signup") ? n : null;
+    const after = next ?? (s.answers.type != null ? "/checkup/building" : "/home");
+    // New account: name the business first (then the twin intro and the map).
+    router.replace(r.needsDetails ? (next ? `/welcome/details?next=${encodeURIComponent(next)}` : "/welcome/details") : after);
   }, [s, router]);
 
   useEffect(() => {
@@ -37,7 +37,7 @@ export default function SignupFinish() {
       <div className="row between"><Logo /></div>
       <div className="spacer" />
       <Foh mood={err ? "reassuring" : "cheering"} size={88} />
-      <h1 style={{ fontSize: 28 }}>{err ? "We could not finish signing you in" : "Saving your Business Map..."}</h1>
+      <h1 style={{ fontSize: 28 }}>{err ? "We could not finish signing you in" : "Signing you in..."}</h1>
       <div className="err" role="alert">{err}</div>
       {err && (
         <>

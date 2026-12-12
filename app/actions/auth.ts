@@ -8,13 +8,13 @@ import { cookies } from "next/headers";
 import { normalisePhone } from "@mafoh/identity/phone";
 import { clearSession, createTestSession, getAnonId, getSession, testLoginAllowed } from "@mafoh/identity/session";
 import { authUser } from "@mafoh/identity/supabase";
-import { createUser, findUserByEmail, findUserByPhone, findUserByRefCode, getUser, linkAuth, setPhone } from "@mafoh/identity/users";
+import { createUser, findUserByEmail, findUserByPhone, findUserByRefCode, getUser, linkAuth, marketingConsents, setMarketingConsent, setPhone, updateUser } from "@mafoh/identity/users";
 import { recordReferral } from "@mafoh/engagement/server";
 import { promoteIfListedAdmin } from "@mafoh/admin/auth";
 import { attachCheckups } from "@mafoh/funnel/server";
 import { getBusiness, upsertBusiness } from "@mafoh/business/server";
 
-type R = { ok: true; created?: boolean } | { error: string };
+type R = { ok: true; created?: boolean; needsDetails?: boolean } | { error: string };
 const PHONE_ERR = "Check your phone number: pick your country, then type your number, like 803 000 0000 in Nigeria. Or leave it empty.";
 
 const Profile = z.object({
@@ -87,18 +87,64 @@ export async function completeSignupAction(raw: unknown): Promise<R> {
     const ref = (await cookies()).get("mafoh_ref")?.value;
     if (ref) { const inviter = await findUserByRefCode(ref); if (inviter && inviter.id !== u.id) await recordReferral(inviter.id, u.id); }
   }
-  return { ok: true, created };
+  return { ok: true, created, needsDetails: !(await getBusiness(u.id)) };
 }
 
-/** After logging in: where to go next. A Supabase user with no Mafoh account yet finishes sign-up first. */
-export async function afterSignInAction(): Promise<{ next: string } | { error: string }> {
+/** Only paths on this site. */
+const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : null);
+
+/**
+ * After logging in: where to go next. A Supabase user with no Mafoh account yet finishes sign-up first; an account
+ * with no business name yet gives it before the map. A Check-up taken before logging in is saved to the account.
+ */
+export async function afterSignInAction(nextRaw?: unknown): Promise<{ next: string } | { error: string }> {
   const s = await getSession();
-  if (s) {
-    const u = await getUser(s.uid);
-    await promoteIfListedAdmin(s.uid, u?.email ?? null);
-    return { next: "/home" };
-  }
-  return (await authUser()) ? { next: "/signup/finish" } : { error: "We could not sign you in. Try again." };
+  if (!s) return (await authUser()) ? { next: "/signup/finish" } : { error: "We could not sign you in. Try again." };
+  const u = await getUser(s.uid);
+  await promoteIfListedAdmin(s.uid, u?.email ?? null);
+  const anon = await getAnonId();
+  if (anon) await attachCheckups(anon, s.uid);
+  const next = safeNext(nextRaw) ?? "/home";
+  if (!(await getBusiness(s.uid))) return { next: `/welcome/details?next=${encodeURIComponent(next)}` };
+  return { next };
+}
+
+const Details = z.object({
+  name: z.string().trim().min(1, "Add your first name.").max(40),
+  bizName: z.string().trim().min(1, "Add your business name.").max(60),
+  phone: z.string().max(40).optional(),
+  waOptIn: z.boolean().optional(), smsOptIn: z.boolean().optional(),
+  answers: z.object({ type: z.number().int().nullable().optional(), size: z.number().int().nullable().optional(), channels: z.array(z.number().int()).optional() }).optional(),
+});
+
+/** The step after creating an account: your first name, your business name, and an optional WhatsApp number. */
+export async function saveDetailsAction(raw: unknown): Promise<R> {
+  const s = await getSession();
+  if (!s) return { error: "Please log in first." };
+  const p = Details.safeParse(raw ?? {});
+  if (!p.success) return { error: p.error.issues[0]?.message ?? "Check your details." };
+  const d = p.data;
+  const ph = await contactPhone(d.phone, s.uid);
+  if ("error" in ph) return ph;
+  await updateUser(s.uid, { name: d.name });
+  if (ph.phone) await setPhone(s.uid, ph.phone);
+  await upsertBusiness(s.uid, { name: d.bizName, type: d.answers?.type ?? null, size: d.answers?.size ?? null, channels: d.answers?.channels });
+  const hasPhone = !!ph.phone || !!(await getUser(s.uid))?.phone;
+  const cur = await marketingConsents(s.uid);
+  const wa = !!d.waOptIn && hasPhone, sms = !!d.smsOptIn && hasPhone;
+  if (wa !== cur.whatsapp) await setMarketingConsent(s.uid, "whatsapp", wa);
+  if (sms !== cur.sms) await setMarketingConsent(s.uid, "sms", sms);
+  return { ok: true };
+}
+
+/** What the details step already knows (name from Google, business if set). */
+export async function detailsAction() {
+  const s = await getSession();
+  if (!s) return null;
+  const [u, b] = await Promise.all([getUser(s.uid), getBusiness(s.uid)]);
+  const meta = (await authUser())?.user_metadata as { full_name?: string; name?: string } | undefined;
+  const first = (u?.name && !u.name.includes("@") && u.name !== u.email?.split("@")[0] ? u.name : (meta?.full_name || meta?.name || "")).split(" ")[0];
+  return { name: first, bizName: b?.name ?? "", hasPhone: !!u?.phone };
 }
 
 /** Development and staging only (see testLoginAllowed): sign in by email without Supabase. */

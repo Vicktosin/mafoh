@@ -68,11 +68,3 @@ export function EmailCode({ email, onVerified, onBack }: { email: string; onVeri
     </div>
   );
 }
-
-/** Sign-up choices that must survive a trip to Google or an email link (read by /signup/finish). */
-const OPTS = "mafoh_signup_opts";
-export const saveSignupOpts = (o: { phone: string; wa: boolean; sms: boolean }) => { try { localStorage.setItem(OPTS, JSON.stringify(o)); } catch {} };
-export const readSignupOpts = (): { phone: string; wa: boolean; sms: boolean } => {
-  try { return { phone: "", wa: false, sms: false, ...JSON.parse(localStorage.getItem(OPTS) ?? "{}") }; } catch { return { phone: "", wa: false, sms: false }; }
-};
-export const clearSignupOpts = () => { try { localStorage.removeItem(OPTS); } catch {} };

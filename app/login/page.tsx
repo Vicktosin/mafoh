@@ -15,15 +15,19 @@ export default function Login() {
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // Where to go after logging in, for example the map after a Check-up (?next=/checkup/building).
+  const [then, setThen] = useState("/home");
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("error") === "auth_callback_failed")
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read the callback's error once
-      setErr("That sign-in link did not work or has expired. Try again.");
+    const q = new URLSearchParams(location.search);
+    const n = q.get("next");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the address once
+    if (n && n.startsWith("/") && !n.startsWith("//")) setThen(n);
+    if (q.get("error") === "auth_callback_failed") setErr("That sign-in link did not work or has expired. Try again.");
   }, []);
 
   const next = async () => {
-    const r = await afterSignInAction();
+    const r = await afterSignInAction(then);
     if ("error" in r) { setBusy(false); return setErr(r.error); }
     router.push(r.next);
   };
@@ -53,12 +57,12 @@ export default function Login() {
       <Foh mood="calm" size={88} />
       <h1 style={{ fontSize: 30 }}>Welcome back</h1>
       {confirm ? (
-        <EmailCode email={email.trim()} onVerified={next}onBack={() => setConfirm(false)} />
+        <EmailCode email={email.trim()} onVerified={next} onBack={() => setConfirm(false)} />
       ) : (
         <>
           {supabaseReady && (
             <>
-              <GoogleButton next="/home" onError={setErr} />
+              <GoogleButton next={then} onError={setErr} />
               <OrLine />
             </>
           )}
@@ -72,7 +76,7 @@ export default function Login() {
         </>
       )}
       <div className="spacer" />
-      <p className="soft small" style={{ textAlign: "center" }}>New here? <Link href="/checkup">Take the free Check-up</Link> or <Link href="/goal">start for your career</Link>.</p>
+      <p className="soft small" style={{ textAlign: "center" }}>New here? <Link href="/checkup">Take the free Check-up</Link> or <Link href="/signup">create an account</Link> or <Link href="/goal">start for your career</Link>.</p>
     </div>
   );
 }
