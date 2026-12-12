@@ -57,10 +57,10 @@ export function agentActor(authHeader: string | null): Actor | null {
   return authHeader === `Bearer ${tok}` ? { id: null, kind: "agent", role: "content_agent" } : null;
 }
 
-/** First super admin: phones listed in ADMIN_PHONES (comma separated, +234 format) are promoted at sign-in. */
-export async function promoteIfListedAdmin(userId: string, phone: string | null) {
-  const list = (process.env.ADMIN_PHONES ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (!phone || !list.includes(phone)) return;
+/** First super admin: emails listed in ADMIN_EMAILS (comma separated) are promoted at sign-in. */
+export async function promoteIfListedAdmin(userId: string, email: string | null) {
+  const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+  if (!email || !list.includes(email.trim().toLowerCase())) return;
   const db = await getDb();
   const [u] = await db.select({ role: schema.users.role }).from(schema.users).where(eq(schema.users.id, userId));
   if (u?.role === "learner") await db.update(schema.users).set({ role: "super_admin" }).where(eq(schema.users.id, userId));

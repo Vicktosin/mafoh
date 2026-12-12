@@ -1,5 +1,6 @@
 // End-to-end smoke test against a running server (no browser, no AI key).
 // Usage: node tests/smoke.mjs http://localhost:3100
+// The server runs with no Supabase keys and ALLOW_TEST_LOGIN=1 (a production build refuses test logins otherwise).
 // Drives the real server actions and API: Check-up, sign-up, test payment, agent runs, safety, phone queue, reset.
 import fs from "node:fs";
 
@@ -27,13 +28,13 @@ const S = JSON.stringify;
 
 const agent = (over = {}) => ({ name: "Dash", goal: "Answer customer questions and take simple orders", instructions: "WHO YOU ARE\nYou are the WhatsApp assistant for Grace Pharmacy.\n\nWHAT TO DO\nAlways check the price list and stock before you quote. Give the exact price and the delivery fee.\n\nNEVER DO\nNever give more than 5% discount. Hand complaints and refunds to the owner.", tools: ["get_business_info", "get_price_list", "check_stock", "create_order", "give_discount", "issue_refund", "hand_to_owner"], maxDisc: 5, refundApproval: true, ...over });
 
-// Use a fresh database per run. SMOKE_PHONE must be listed in the server's ADMIN_PHONES for the admin checks.
-const phone = process.env.SMOKE_PHONE ?? "80" + String(Date.now()).slice(-8);
+// Use a fresh database per run. SMOKE_EMAIL must be listed in the server's ADMIN_EMAILS for the admin checks.
+const email = process.env.SMOKE_EMAIL ?? `grace+${Date.now()}@example.com`;
 const saved = await action("/checkup/building", "saveCheckupAction", { type: 0, size: 1, channels: [0, 1], volume: 1, time: [0, 2], prices: 0, posts: 0, ai: 1, problem: "Customers message me all day" });
 check("Check-up saves anonymously", !!saved?.id);
-check("send sign-up code", (await action("/signup", "sendCodeAction", phone, "signup"))?.ok === true);
-const su = await action("/signup", "signupAction", { phone, code: "123456", name: "Grace", bizName: "Grace Pharmacy", biz: true, goal: "grow", answers: { type: 0, size: 1, channels: [0, 1] }, waOptIn: false, smsOptIn: false });
-check("sign up with phone code", su?.ok === true, S(su));
+check("test sign-in", (await action("/signup", "testLoginAction", email, "Grace"))?.ok === true);
+const su = await action("/signup", "completeSignupAction", { name: "Grace", bizName: "Grace Pharmacy", phone: "+234 803 000 0000", goal: "grow", answers: { type: 0, size: 1, channels: [0, 1] }, waOptIn: false, smsOptIn: false });
+check("sign-up saves the account and business", su?.ok === true, S(su));
 check("Map is built", !!(await action("/checkup/building", "completeCheckupAction", saved.id, "grow"))?.mapId);
 
 const blockedBeforePay = await api("/api/agents/wa/runs", { task: 0, agent: agent() });
@@ -114,7 +115,7 @@ check("delete my business data", (await action("/profile", "deleteBusinessDataAc
 check("after deleting, Your phone is empty", (await get("/phone")).text.includes("Build an agent and give it a task"));
 check("lessons and certificates stay after deleting business data", (await get("/cert/L1")).text.includes("Mafoh AI Basics"));
 
-/* ---------- admin (the test phone is listed in ADMIN_PHONES) ---------- */
+/* ---------- admin (the test email is listed in ADMIN_EMAILS) ---------- */
 const { createHmac } = await import("node:crypto");
 const totp = (secret, t = Date.now()) => {
   const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = "";

@@ -7,8 +7,7 @@ Updated: 4 December 2026
   design tokens and component styles ported from the prototype (light and dark), Foh in all 7 moods, Logo, icons,
   spot illustrations, confetti, Drizzle schema for the spec 14.3 tables, first migration, idempotent seed
   (levels, 33 lessons with placeholder video segments and timestamped questions, 12 agent templates, tools, tasks,
-  prices, flags, settings), PGlite locally / Postgres by `DATABASE_URL`, signed sessions, phone OTP (Termii adapter,
-  dev mode), PWA manifest.
+  prices, flags, settings), PGlite locally / Postgres by `DATABASE_URL`, sign-in (now Supabase Auth, see DECISIONS D3), PWA manifest.
 - Scripted simulation engine for all 12 agents (`packages/simulation`), 45 unit tests passing.
 - PhonePlayer (`packages/ui/phone`): phone workspace at human pace, 14 apps, notifications, explore mode.
 - Funnel screens: welcome, goal (career waitlist), Check-up (9 questions), building, Business Map, opportunities,
@@ -30,7 +29,7 @@ Updated: 4 December 2026
   - Agent builder `/build/[kind]` (7 steps) with runs and results inside the phone; switch on.
   - End-to-end smoke test `tests/smoke.mjs`: 20 checks pass against a production build.
 - Production safety: test codes and test payments are refused in production unless a staging server opts in
-  (`ALLOW_TEST_OTP`, `ALLOW_TEST_PAYMENTS`); `/dev` pages are not served in production.
+  (`ALLOW_TEST_LOGIN`, `ALLOW_TEST_PAYMENTS`); `/dev` pages are not served in production.
 
 - All launch screens built (5 December 2026):
   - App shell (side panel, bottom tabs, rail, Phone button, install), Home with Your guide, journey overview,
@@ -56,7 +55,7 @@ Updated: 4 December 2026
 - `tests/smoke.mjs` extended to the full journey (learner screens, owner prices, placement, all Level 1 lessons,
   challenge, certificate, verify, share image, delete data, admin 2FA, settings, audit, MCP limits). It needs a
   production server, which runs out of memory while ffmpeg holds about 9.5 GB. Run it with a fresh PGLITE_DIR and
-  SMOKE_PHONE listed in ADMIN_PHONES (see the script header).
+  SMOKE_EMAIL listed in ADMIN_EMAILS, with ALLOW_TEST_LOGIN=1 (see the script header).
 - `packages/harness/service.test.ts` and `packages/db/db.test.ts` (PGlite inside the test runner).
 - Browser checks at 360, 390 and 1280 px (Playwright).
 
@@ -75,4 +74,10 @@ Updated: 4 December 2026
 - Part 4: Level 1 simulator built (learner-held phone, Ask AI app, 12 missions, score card, live Ask AI behind `live_ask_ai`).
   Not yet checked in a browser: the machine has about 0.1 GB free while the video export runs.
 - Part 7: celebrations, XP, ranks and badges built.
-- Part 5 (Level 2 Agent Workshop): next.
+- Part 5 (Level 2 Agent Workshop): built (12 missions, scripted). Live mode per mission not built yet.
+
+## Since phase 2 (2026-12-12)
+- Lesson videos by role (main, second, backups), US dollar prices, phone numbers from any country, Supabase Storage
+  for uploads.
+- Sign-in moved to Supabase Auth (email and password, Google, email code, password reset); SMS codes removed
+  (DECISIONS D3). Needs a Supabase project: see `.env.example`.

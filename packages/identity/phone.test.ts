@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalisePhone } from "./otp";
+import { normalisePhone } from "./phone";
 import { currencyForPhone } from "@mafoh/shared/countries";
 
 describe("normalisePhone", () => {

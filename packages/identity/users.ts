@@ -1,6 +1,7 @@
 /** Identity module: users and consents. */
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@mafoh/db/client";
+import { adminClient } from "./supabase";
 
 export const CONSENT_VERSION = "2026-12";
 
@@ -8,6 +9,30 @@ export async function findUserByPhone(phone: string) {
   const db = await getDb();
   const [u] = await db.select().from(schema.users).where(eq(schema.users.phone, phone));
   return u ?? null;
+}
+
+export async function findUserByAuthId(authId: string) {
+  const db = await getDb();
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.authId, authId));
+  return u ?? null;
+}
+
+export async function findUserByEmail(email: string) {
+  const db = await getDb();
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.email, email.trim().toLowerCase()));
+  return u ?? null;
+}
+
+/** Link an existing account to its Supabase user (for example one made with a test login). */
+export async function linkAuth(userId: string, authId: string | null, email: string) {
+  const db = await getDb();
+  await db.update(schema.users).set({ authId, email: email.trim().toLowerCase() }).where(eq(schema.users.id, userId));
+}
+
+/** Add or change the optional contact phone. */
+export async function setPhone(userId: string, phone: string | null) {
+  const db = await getDb();
+  await db.update(schema.users).set({ phone }).where(eq(schema.users.id, userId));
 }
 
 export async function findUserByRefCode(code: string) {
@@ -22,9 +47,9 @@ export async function getUser(id: string) {
   return u && !u.deletedAt ? u : null;
 }
 
-export async function createUser(input: { phone: string; name: string; goal?: string | null; marketing: { whatsapp: boolean; sms: boolean } }) {
+export async function createUser(input: { authId: string | null; email: string; phone: string | null; name: string; goal?: string | null; marketing: { whatsapp: boolean; sms: boolean } }) {
   const db = await getDb();
-  const [u] = await db.insert(schema.users).values({ phone: input.phone, name: input.name, goal: input.goal ?? null }).returning();
+  const [u] = await db.insert(schema.users).values({ authId: input.authId, email: input.email.trim().toLowerCase(), phone: input.phone, name: input.name, goal: input.goal ?? null }).returning();
   const consents = [
     { userId: u.id, type: "terms", version: CONSENT_VERSION },
     { userId: u.id, type: "data_processing", version: CONSENT_VERSION },
@@ -53,7 +78,14 @@ export async function setMarketingConsent(userId: string, channel: "whatsapp" | 
 /** Account deletion: the account is closed now and hard-deleted by the 30-day job (spec 14.8, LATER.md). */
 export async function closeAccount(userId: string) {
   const db = await getDb();
-  await db.update(schema.users).set({ deletedAt: new Date(), phone: null, email: null, name: null }).where(eq(schema.users.id, userId));
+  const [u] = await db.select({ authId: schema.users.authId }).from(schema.users).where(eq(schema.users.id, userId));
+  // The Supabase login goes too, so the email can sign up again as a new person.
+  if (u?.authId) {
+    const admin = adminClient();
+    if (admin) { const { error } = await admin.auth.admin.deleteUser(u.authId); if (error) console.error("Could not delete the Supabase user:", error.message); }
+    else console.error("SUPABASE_SERVICE_ROLE_KEY is not set: the Supabase login of a closed account was not deleted.");
+  }
+  await db.update(schema.users).set({ deletedAt: new Date(), authId: null, phone: null, email: null, name: null }).where(eq(schema.users.id, userId));
 }
 
 export async function updateUser(id: string, p: { name?: string; prefs?: Record<string, unknown> }) {

@@ -12,6 +12,8 @@ export const users = pgTable("users", {
   id: id(),
   phone: text("phone").unique(),
   email: text("email").unique(),
+  /** The Supabase Auth user (auth.users.id) this account signs in with. Null for test logins and closed accounts. */
+  authId: text("auth_id").unique(),
   name: text("name"),
   role: text("role").notNull().default("learner"), // learner | super_admin | content_admin | support_admin | analyst | content_agent
   mode: text("mode").notNull().default("business"),
@@ -32,16 +34,6 @@ export const consents = pgTable("consents", {
   givenAt: created(),
   withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
 });
-
-export const otpCodes = pgTable("otp_codes", {
-  id: id(),
-  phone: text("phone").notNull(),
-  codeHash: text("code_hash").notNull(),
-  attempts: integer("attempts").notNull().default(0),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  usedAt: timestamp("used_at", { withTimezone: true }),
-  createdAt: created(),
-}, (t) => [index("otp_phone_idx").on(t.phone)]);
 
 export const waitlist = pgTable("waitlist", {
   id: id(),

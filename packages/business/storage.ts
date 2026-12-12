@@ -1,6 +1,7 @@
 /**
  * Private file storage for business uploads. Files are only written and deleted, never served to anyone.
- * - Production: Supabase Storage, in a private bucket, when SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set.
+ * - Production: Supabase Storage, in a private bucket, when NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL) and
+ *   SUPABASE_SERVICE_ROLE_KEY are set.
  *   The bucket (SUPABASE_BUCKET, default "business-uploads") is created as private on first use.
  * - Development: files on disk under .data/uploads (or STORAGE_DIR).
  * Hosting like Vercel has no lasting disk, so production must use Supabase Storage.
@@ -13,7 +14,7 @@ const safe = (s: string) => s.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
 /* ---------- Supabase Storage (REST, no extra package) ---------- */
 
 const supa = () => {
-  const url = process.env.SUPABASE_URL?.replace(/\/$/, ""), key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = (process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL)?.replace(/\/$/, ""), key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   return url && key ? { url, key, bucket: process.env.SUPABASE_BUCKET ?? "business-uploads" } : null;
 };
 const auth = (key: string) => ({ Authorization: `Bearer ${key}`, apikey: key });

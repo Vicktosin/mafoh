@@ -14,12 +14,21 @@ PGlite (Postgres compiled to WebAssembly, stored in `.data/pglite`), so a develo
 database install or Docker. In staging and production `DATABASE_URL` points to Neon (preferred:
 serverless, branches per preview) or Supabase; the same schema and migrations apply.
 
-## D3. Own session and OTP layer instead of Supabase Auth or Auth.js
-Phone OTP through Termii is the main sign-in and must be rate limited and audited. A small
-`identity` module issues signed session cookies (jose, HS256), stores OTP hashes with expiry and
-attempt counts, and has a provider adapter. With no SMS key set, the dev adapter logs the code
-and accepts it (prototype behaviour: any 6 digits only in dev). Google sign-in is added with the
-same session layer.
+## D3. Supabase Auth for sign-in (revised 12 December 2026)
+Founder: use Supabase Auth, as in the founder's other apps, not SMS codes. The first build used phone codes through
+Termii; that layer and the `otp_codes` table are removed.
+- The browser signs in with Supabase (`@supabase/ssr`): email and password with an emailed 6-digit code (or link) to
+  confirm the email, Google, and password reset by email. `proxy.ts` refreshes the Supabase cookies.
+- `users.auth_id` links a Mafoh account to its Supabase user. `getSession()` (packages/identity/session.ts) returns
+  the linked Mafoh account, so modules only see Mafoh user ids. Closed accounts are never a session, and closing an
+  account deletes its Supabase login (service role key).
+- After sign-in, `completeSignupAction` creates or links the account and saves the business, Check-up, invite and
+  consents. An existing account is linked by email only when Supabase has confirmed that email.
+- Phone is an optional contact number (WhatsApp reminders, pay currency), never a sign-in.
+- Test logins (email only, signed cookie) stand in for Supabase when it is not set up, outside production, or on a
+  staging server with `ALLOW_TEST_LOGIN=1`. The smoke test uses them.
+- Supabase serves the `public` schema through its Data API; the database client enables row level security on every
+  table at start-up (no policies), so only this server, connecting as the table owner, can read or write data.
 
 ## D4. Scripted engine first, live engine behind a flag
 The prototype's scripted scenes are ported as typed pure functions. They power the preview, every
@@ -80,7 +89,7 @@ first deploy on, only new additive migrations are allowed.
 
 ## D16. Admin keys and secrets
 Only the AI provider key can be set in admin (stored AES-256-GCM encrypted with ENCRYPTION_KEY); Paystack and SMS
-keys stay in environment variables for now. Admin 2FA uses TOTP; the first super admin comes from ADMIN_PHONES.
+keys stay in environment variables for now. Admin 2FA uses TOTP; the first super admin comes from ADMIN_EMAILS.
 
 ## D6. Fonts through next/font/google
 Bricolage Grotesque and Plus Jakarta Sans are loaded with `next/font/google`, which self-hosts
