@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
   // Business uploads go one file per request, up to 10 MB each (spec 9).
   experimental: { serverActions: { bodySizeLimit: "11mb" } },
   serverExternalPackages: ["@electric-sql/pglite", "postgres", "exceljs"],
+  // The database client reads its migration files from disk at startup; ship them with every server function
+  // (hosting like Vercel only copies files the code imports).
+  outputFileTracingIncludes: { "/*": ["./packages/db/migrations/**/*"] },
   partialPrefetching: true,
   turbopack: {
     rules: {
