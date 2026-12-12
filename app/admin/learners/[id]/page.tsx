@@ -18,7 +18,7 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
       <>
         <Link className="btn btn-ghost btn-sm" href="/admin/learners" style={{ alignSelf: "flex-start" }}>Back to learners</Link>
         <h1 style={{ fontSize: 26 }}>{d.user.name ?? "No name"}</h1>
-        <p className="soft">{d.user.phone ?? "Closed account"} · joined {when(d.user.createdAt)} · role {d.user.role}</p>
+        <p className="soft">{d.user.deletedAt ? "Closed account" : [d.user.email, d.user.phone].filter(Boolean).join(" · ")} · joined {when(d.user.createdAt)} · role {d.user.role}</p>
         <div className="sims">
           <div className="card stat"><span className="over">Plan</span><div className="disp num">{paid ? "Business" : "Free"}</div></div>
           <div className="card stat"><span className="over">Lessons started or done</span><div className="disp num">{d.lessonsTouched}</div></div>

@@ -286,15 +286,15 @@ export async function searchLearners(a: Actor, q: string) {
   can(a, ["support_admin"]);
   const db = await getDb();
   const term = `%${q.trim().slice(0, 40)}%`;
-  return db.select({ id: schema.users.id, name: schema.users.name, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt })
-    .from(schema.users).where(q.trim() ? or(ilike(schema.users.name, term), ilike(schema.users.phone, term)) : undefined).orderBy(desc(schema.users.createdAt)).limit(50);
+  return db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt })
+    .from(schema.users).where(q.trim() ? or(ilike(schema.users.name, term), ilike(schema.users.email, term), ilike(schema.users.phone, term)) : undefined).orderBy(desc(schema.users.createdAt)).limit(50);
 }
 
 /** Learner detail. Business data stays hidden (spec 13): only counts are shown. */
 export async function learnerDetail(a: Actor, userId: string) {
   can(a, ["support_admin"]);
   const db = await getDb();
-  const [u] = await db.select({ id: schema.users.id, name: schema.users.name, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt, deletedAt: schema.users.deletedAt }).from(schema.users).where(eq(schema.users.id, userId));
+  const [u] = await db.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email, phone: schema.users.phone, role: schema.users.role, createdAt: schema.users.createdAt, deletedAt: schema.users.deletedAt }).from(schema.users).where(eq(schema.users.id, userId));
   if (!u) return null;
   const [done] = await db.select({ n: count() }).from(schema.progress).where(eq(schema.progress.userId, userId));
   const certs = await db.select().from(schema.certificates).where(eq(schema.certificates.userId, userId));

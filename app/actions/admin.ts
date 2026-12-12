@@ -31,7 +31,7 @@ export async function start2faAction() {
   const secret = newTotpSecret();
   const db = await getDb();
   await db.update(schema.users).set({ totpSecretEnc: encrypt(`pending:${secret}`) }).where(eq(schema.users.id, u.id));
-  return { ok: true, enrolled: false, secret, url: otpauthUrl(secret, u.phone ?? u.id) };
+  return { ok: true, enrolled: false, secret, url: otpauthUrl(secret, u.email ?? u.phone ?? u.id) };
 }
 
 export async function verify2faAction(code: unknown) {
