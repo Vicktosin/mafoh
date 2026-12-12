@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Logo } from "@mafoh/ui";
 
 /** Where people write to about their data or these terms. Change it here and both pages follow. */
-export const LEGAL_CONTACT = "adeoyevictosin@gmail.com";
+// mafoh.com is not registered yet (checked 12 Dec 2026): until it and this mailbox exist, mail here bounces.
+export const LEGAL_CONTACT = "hello@mafoh.com";
 export const LEGAL_UPDATED = "12 December 2026";
 
 /** Shared layout for the privacy policy and terms: readable on a phone, no login needed. */
