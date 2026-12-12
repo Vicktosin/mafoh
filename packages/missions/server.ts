@@ -92,6 +92,7 @@ export interface MissionView {
   responses: Record<string, unknown>; hint: string; showMe: MissionDef["showMe"];
   checker: ReturnType<typeof checkerLines> | null; items: { n: string; p: number }[]; bizName: string;
   progress: { tries: number; best: number; shownHow: boolean }; rules: LevelRules; liveAskAi: boolean;
+  lesson: number; world: { bizName: string; items: { n: string; p: number }[]; fee: number; hours: string; delivery: string };
 }
 export async function missionView(userId: string, missionId: string, world: { bizName: string; items: { n: string; p: number }[]; fee: number; hours: string; delivery: string }, liveAskAi = false): Promise<MissionView | null> {
   const def = await getMission(missionId);
@@ -104,5 +105,6 @@ export async function missionView(userId: string, missionId: string, world: { bi
     responses: fillDeep(def.responses ?? {}, vars), hint: fillDeep(def.hint, vars), showMe: fillDeep(def.showMe, vars),
     checker: def.type === "checker" ? checkerLines(world) : null, items: world.items.map((i) => ({ n: i.n, p: i.p })), bizName: world.bizName,
     progress: { tries: p?.tries ?? 0, best: p?.best ?? 0, shownHow: p?.shownHow ?? false }, rules: await levelRules(def.level), liveAskAi,
+    lesson: def.lesson, world: { bizName: world.bizName, items: world.items.map((i) => ({ n: i.n, p: i.p })), fee: world.fee, hours: world.hours, delivery: world.delivery },
   };
 }

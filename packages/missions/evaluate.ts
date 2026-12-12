@@ -8,12 +8,13 @@ import { naira } from "@mafoh/shared/format";
 import type { MissionDef, MissionResult } from "./types";
 import { fill, fillDeep, checkerLines, type BizVars } from "./fill";
 import { scorePrompt } from "./rubric";
+import { wsScore, WsAnswersSchema, type WsKind, type WsWorld } from "./workshop";
 
 export interface Evaluated {
   got: number; total: number; wentWell: string; improve: string | null; privateData?: string | null;
   stats: [string, string][]; phone: MissionResult["phone"]; toolkitBody?: Record<string, unknown>;
 }
-interface Ctx { vars: BizVars; products: string[]; world: { bizName: string; items: { n: string; p: number }[] } }
+interface Ctx { vars: BizVars; products: string[]; world: WsWorld }
 
 const PROMPT = z.string().max(2000);
 
@@ -203,6 +204,10 @@ export function evaluate(def: MissionDef, raw: unknown, ctx: Ctx): Evaluated {
         phone: [{ app: "Mafoh", text: `Morning done in ${after} minutes instead of ${m.before}`, tone: "good" }],
         toolkitBody: { prompts: (R.saved as [string, string][]).map((s) => s[1]) },
       };
+    }
+    case "workshop": {
+      const r = wsScore(R.kind as WsKind, WsAnswersSchema.parse(raw), ctx.world);
+      return { got: r.got, total: r.total, wentWell: r.wentWell, improve: r.improve, stats: r.stats, phone: r.phone };
     }
     default:
       return { got: 0, total: 1, wentWell: "You finished the mission.", improve: null, stats: [], phone: [] };

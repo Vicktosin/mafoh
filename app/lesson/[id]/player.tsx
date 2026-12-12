@@ -12,6 +12,7 @@ import type { MissionView } from "@mafoh/missions/server";
 import type { MissionResult } from "@mafoh/missions/types";
 import type { PhoneBusiness } from "@mafoh/ui/phone/pieces";
 import { MissionStage } from "./mission";
+import { WorkshopStage } from "./workshop";
 import { VideoStep, type Seg } from "./video";
 
 const STEPN = ["Learn", "Remember", "Practise", "Lab", "Simulate"];
@@ -119,8 +120,9 @@ export function LessonPlayer(p: {
       );
     }
   } else if (step >= 2 && isMission) {
+    const Stage = p.mission!.type === "workshop" ? WorkshopStage : MissionStage;
     body = (
-      <MissionStage v={p.mission!} biz={p.phoneBiz!} onFinish={async (r) => {
+      <Stage v={p.mission!} biz={p.phoneBiz!} onFinish={async (r) => {
         const x = await finishLessonAction(l.id, r ? Math.min(60, 10 + r.stars * 10) : 0);
         if ("ok" in x) setDone({ next: x.next ?? null, xp: x.xp ?? r?.xp, level: r?.levelDone ?? x.levelDone ?? null, stars: r?.stars });
       }} />
