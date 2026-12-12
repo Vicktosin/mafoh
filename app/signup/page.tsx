@@ -86,7 +86,7 @@ export default function Signup() {
                 </label>
               : <p className="soft small">Development: Supabase is not set up, so this is a test sign-up with no password.</p>}
           </div>
-          <p className="soft small">By continuing you agree to our terms and to Mafoh processing your answers to run the service, under the Nigeria Data Protection Act and the data laws of your country. Your answers are encrypted and never used to train AI. You can delete your data in one tap.</p>
+          <p className="soft small">By continuing you agree to our <Link href="/terms">terms</Link> and to Mafoh processing your answers to run the service, under the Nigeria Data Protection Act and the data laws of your country. Your answers are encrypted and never used to train AI. You can delete your data in one tap. <Link href="/privacy">Privacy policy</Link>.</p>
           {err && !err.field && <div className="err" role="alert">{err.text}</div>}
           <button className="btn btn-primary btn-block" disabled={busy} onClick={start}>{busy ? "Creating your account..." : "Create my account"}</button>
           <Link className="btn btn-ghost btn-block" href={loginHref}>I already have an account</Link>

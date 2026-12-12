@@ -3,6 +3,7 @@ import { Foh, Icon, Logo } from "@mafoh/ui";
 import { ThemeButton } from "@mafoh/ui/prefs";
 import { RotatingWords, TrackLanding } from "./welcome-client";
 import { LEVELS, LEVEL_ORDER } from "@mafoh/learning/curriculum";
+import { LegalLinks } from "./components/legal";
 
 export default function Welcome() {
   return (
@@ -39,6 +40,7 @@ export default function Welcome() {
           ))}
           <Link className="btn btn-secondary btn-block" href="/curriculum">See the full curriculum</Link>
         </section>
+        <LegalLinks />
       </div>
       <div className="split-visual" aria-hidden="true">
         <span className="motif" style={{ border: "2px solid var(--sun)", width: 180, height: 64, left: 40, top: 80, opacity: 0.5 }} />

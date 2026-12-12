@@ -6,3 +6,8 @@
 @import "../packages/ui/styles/guide.css";
 @import "../packages/ui/styles/celebrate.css";
 @import "../packages/ui/styles/learner.css";
+
+/* Privacy policy and terms pages */
+.legal h2 { font-size: 20px; margin: 6px 0 4px; }
+.legal ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; list-style: disc; }
+.legal p { margin: 0 0 6px; }
