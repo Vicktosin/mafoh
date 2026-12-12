@@ -5,6 +5,7 @@
  * The browser client lives in app/lib/supabase-browser.ts.
  */
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
@@ -17,6 +18,8 @@ export const supabaseConfigured = () => Boolean(supabaseUrl() && publishableKey(
 export async function serverClient() {
   if (!supabaseConfigured()) throw new Error("Supabase Auth is not set up: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
   const jar = await cookies();
+  // Supabase reads the clock (Date.now) to check the session; with Cache Components that must be request-time only.
+  await io();
   return createServerClient(supabaseUrl(), publishableKey(), {
     cookies: {
       getAll: () => jar.getAll(),
