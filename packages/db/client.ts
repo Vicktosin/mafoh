@@ -1,5 +1,6 @@
 // Server only: never import this from a client component.
 import path from "node:path";
+import { sql } from "drizzle-orm";
 import { drizzle as drizzlePglite, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import * as schema from "./schema";
@@ -24,6 +25,10 @@ async function init(): Promise<DB> {
     const postgres = (await import("postgres")).default;
     const pg = drizzle(postgres(url, { max: 5, prepare: false }), { schema });
     await migrate(pg, { migrationsFolder });
+    // Supabase also serves the public schema to browsers through its Data API (with the publishable key).
+    // Row level security with no policies shuts that door; this server connects as the table owner, which RLS
+    // does not restrict. Runs every start, so new tables are covered too.
+    await pg.execute(sql.raw(`DO $$ DECLARE t record; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND NOT rowsecurity LOOP EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename); END LOOP; END $$;`));
     db = pg as unknown as DB;
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
