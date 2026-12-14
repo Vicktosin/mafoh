@@ -2,7 +2,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getSession } from "@mafoh/identity/session";
-import { initPayment, verifyPayment, hasBusinessPlan, testMode, getPrice, paidParts, paymentOwner, referralDiscountKobo, priceIn, defaultCurrency } from "@mafoh/billing/server";
+import { initPayment, verifyPayment, testMode, getPrice, paidParts, paymentOwner, referralDiscountKobo, priceIn, defaultCurrency, levelAccess, LEVEL_PRODUCTS, CAREER_LEVELS } from "@mafoh/billing/server";
 import type { Currency } from "@mafoh/shared/format";
 import { localCurrencyForCountry } from "@mafoh/shared/countries";
 import { FX_ATTRIBUTION, usdRateFor } from "@mafoh/billing/fx";
@@ -23,21 +23,32 @@ async function guessCurrency(): Promise<Currency> {
 
 export async function payInfoAction() {
   const s = await getSession();
-  const [full, inst] = await Promise.all([getPrice("biz"), getPrice("biz_inst")]);
+  const [full, inst, careerP, careerI, ...lvl] = await Promise.all([getPrice("biz"), getPrice("biz_inst"), getPrice("career"), getPrice("career_inst"), ...LEVEL_PRODUCTS.map((p) => getPrice(p))]);
   const instDone = s ? (await paidParts(s.uid, "biz_inst")).length : 0;
+  const careerInstDone = s ? (await paidParts(s.uid, "career_inst")).length : 0;
   const plan = async (currency: Currency) => {
     const f = priceIn(full, currency), i = priceIn(inst, currency);
     if (!f) return null;
     return { full: f.amount, list: f.list ?? f.amount, inst: i?.amount ?? null, discount: s ? await referralDiscountKobo(s.uid, f.amount, currency) : 0 };
   };
   const [NGN, USD] = await Promise.all([plan("NGN"), plan("USD")]);
+  // The career bundle (Levels 1, 2 and career Level 3): pay once or in instalments. Single levels are never split.
+  const careerPlan = async (c: Currency) => { const x = priceIn(careerP, c), i = priceIn(careerI, c); return x ? { full: x.amount, list: x.list ?? x.amount, inst: i?.amount ?? null, discount: s ? await referralDiscountKobo(s.uid, x.amount, c) : 0 } : null; };
+  const career = { NGN: await careerPlan("NGN"), USD: await careerPlan("USD") };
+  // One level on its own (single payment). A level with no dollar price is sold in naira only.
+  const levels = Object.fromEntries(await Promise.all(LEVEL_PRODUCTS.map(async (code, i) => {
+    const each = async (c: Currency) => { const x = priceIn(lvl[i], c); return x ? { full: x.amount, list: x.list ?? x.amount, inst: null, discount: s ? await referralDiscountKobo(s.uid, x.amount, c) : 0 } : null; };
+    return [code, { NGN: await each("NGN"), USD: await each("USD") }] as const;
+  }))) as Record<(typeof LEVEL_PRODUCTS)[number], { NGN: Awaited<ReturnType<typeof plan>>; USD: Awaited<ReturnType<typeof plan>> }>;
+  const access = s ? await levelAccess(s.uid) : [];
   const preferred = s ? await defaultCurrency(s.uid) : await guessCurrency();
   // Local-currency estimate next to dollar prices (display only; the charge is in dollars).
   const local = s ? await localCurrencyOf(s.uid) : localCurrencyForCountry(await ipCountry());
   const rate = USD ? await usdRateFor(local) : null;
   return {
-    loggedIn: !!s, paid: s ? await hasBusinessPlan(s.uid) : false, test: testMode(),
-    instParts: inst?.parts ?? 3, instDone,
+    loggedIn: !!s, paid: access === true, owned: access === true ? [...LEVEL_PRODUCTS] : access, test: testMode(), levels, career,
+    careerDone: access === true || CAREER_LEVELS.every((c) => access.includes(c)),
+    instParts: inst?.parts ?? 3, instDone, careerInstParts: careerI?.parts ?? 3, careerInstDone,
     // Dollar prices show only once admin has set them; until then everyone pays in naira.
     currency: (preferred === "USD" && USD ? "USD" : "NGN") as Currency,
     prices: { NGN: NGN ?? { full: 4_500_000, list: 5_000_000, inst: 1_500_000, discount: 0 }, USD },
@@ -46,14 +57,18 @@ export async function payInfoAction() {
 }
 
 export async function startPaymentAction(plan: unknown, currency: unknown = "NGN") {
-  const p = z.enum(["full", "inst"]).safeParse(plan), c = z.enum(["NGN", "USD"]).safeParse(currency);
+  const p = z.enum(["full", "inst", "career", "career_inst", ...LEVEL_PRODUCTS]).safeParse(plan), c = z.enum(["NGN", "USD"]).safeParse(currency);
   if (!p.success || !c.success) return { error: "Choose a plan." };
   const s = await getSession();
   if (!s) return { error: "Please sign up first." };
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   try {
-    const r = await initPayment(s.uid, null, p.data === "full" ? "biz" : "biz_inst", `${origin}/pay/callback`, c.data);
+    const product = p.data === "full" ? "biz" : p.data === "inst" ? "biz_inst" : p.data;
+    const bundle = product === "biz" || product === "biz_inst";
+    const access = await levelAccess(s.uid);
+    if (access === true || (product === "career" || product === "career_inst" ? CAREER_LEVELS.every((c) => access.includes(c)) : !bundle && access.includes(product))) return { error: "You already have this level." };
+    const r = await initPayment(s.uid, null, product, `${origin}/pay/callback`, c.data);
     return { reference: r.reference, amountKobo: r.amountKobo, currency: r.currency, url: r.authorizationUrl, test: r.test };
   } catch (e) {
     const m = e instanceof Error ? e.message : "";

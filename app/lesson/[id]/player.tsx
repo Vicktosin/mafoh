@@ -14,6 +14,10 @@ import type { PhoneBusiness } from "@mafoh/ui/phone/pieces";
 import { MissionStage } from "./mission";
 import { WorkshopStage } from "./workshop";
 import { VideoStep, type Seg } from "./video";
+import { CareerLab } from "../../components/career-lab";
+import { CAREER_AGENTS } from "@mafoh/career/agents";
+import type { CareerAgentId } from "@mafoh/career/content";
+import type { WorkWorld } from "@mafoh/career/world";
 
 const STEPN = ["Learn", "Remember", "Practise", "Lab", "Simulate"];
 const STEPM = ["Learn", "Remember", "Mission"];
@@ -56,6 +60,7 @@ export function LessonPlayer(p: {
   opps: { id: string; title: string; impact: string; effort: string }[]; timeAnswers: number[]; timeOther: string;
   ran: Record<string, { score: number }>; agentTitles: Record<string, { title: string; short: string }>;
   mission?: MissionView | null; phoneBiz?: PhoneBusiness | null;
+  career?: { world: WorkWorld; csim: CareerAgentId | null; opps: { id: string; title: string; impact: string; effort: string }[] } | null;
 }) {
   const router = useRouter();
   const { lesson: l } = p;
@@ -69,6 +74,8 @@ export function LessonPlayer(p: {
   const [simt, setSimt] = useState(false);
   const [done, setDone] = useState<{ next: string | null; xp?: MissionResult["xp"]; level?: MissionResult["levelDone"]; stars?: number } | null>(null);
   const isMission = l.lab === "mission" && !!p.mission && !!p.phoneBiz;
+  const C = p.career ?? null;
+  const [labErr, setLabErr] = useState("");
 
   const prod = BUSINESS_SAMPLES[p.biz.type]?.prod ?? "your best-selling item";
   const fill = (s: string) => s.replace(/\{biz\}/g, p.biz.name).replace(/\{prod\}/g, prod).replace(/\{Prod\}/g, prod.charAt(0).toUpperCase() + prod.slice(1));
@@ -143,7 +150,24 @@ export function LessonPlayer(p: {
     }
   } else if (step === 3) {
     const next = () => go(4);
-    if (l.lab === "myths" || l.lab === "safe") body = <Sorter k={l.lab} label="Lab" onDone={next} />;
+    if (l.lab === "safe" && C) body = <Sorter k="worksafe" label="Lab" onDone={next} />;
+    else if (l.lab === "myths" || l.lab === "safe") body = <Sorter k={l.lab} label="Lab" onDone={next} />;
+    else if (l.lab === "csim" && C?.csim) {
+      const A = CAREER_AGENTS[C.csim];
+      body = (
+        <>
+          <Chip t={`Lab · ${A.title}`} /><h2 style={{ fontSize: 22 }}>Build it, then watch it work at {C.world.company}</h2>
+          <p className="soft">Choose what {A.name} can use and what it must always do. Score 80 or more to pass. A safe set-up that checks before it acts scores best.</p>
+          <CareerLab agent={C.csim} world={C.world} passLabel="Finish lesson" onPass={async (_score, cfg) => {
+            setLabErr("");
+            const r = await finishLessonAction(l.id, Math.min(60, Math.max(5, Math.round((A.before - A.after) / 5))), cfg);
+            if ("ok" in r) setDone({ next: r.next ?? null, xp: r.xp ?? undefined, level: r.levelDone ?? null });
+            else setLabErr(r.error);
+          }} />
+          {labErr && <div className="err" role="alert">{labErr}</div>}
+        </>
+      );
+    }
     else if (l.lab === "xray") {
       const pick = lab.x as number | undefined;
       body = (
@@ -223,7 +247,7 @@ export function LessonPlayer(p: {
       const first = lab.first as string | undefined;
       body = (
         <>
-          <Chip t="Lab · Business Map" /><h2 style={{ fontSize: 22 }}>Choose your first move</h2><p className="soft">From your Business Map, which opportunity will you work on first?</p>
+          <Chip t={C ? "Lab · Career Map" : "Lab · Business Map"} /><h2 style={{ fontSize: 22 }}>Choose your first move</h2><p className="soft">From your {C ? "Career" : "Business"} Map, which opportunity will you work on first?</p>
           <div className="stack" style={{ gap: 8 }}>{p.opps.map((o) => <button key={o.id} className="opt" aria-pressed={first === o.id} onClick={() => set("first", o.id)}><span className="dot" /><span className="stack" style={{ gap: 0 }}><strong>{o.title}</strong><span className="soft small">Impact: {o.impact} · Effort: {o.effort}</span></span></button>)}</div>
           {first && <><Feedback ok>Good choice. You&apos;ll test it in its simulator later in this level.</Feedback><button className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={next}>Continue</button></>}
         </>
@@ -237,6 +261,15 @@ export function LessonPlayer(p: {
           <p className="soft">Build the {t.title.toLowerCase()} with your own details, give it a task and watch it on your phone. Come back here when you&apos;ve seen your results.</p>
           {doneRun ? <><Feedback ok>Simulation done. Your agent scored {p.ran[k].score} of 100.</Feedback><button className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={next}>Continue</button></>
             : <><Link className="btn btn-primary" style={{ alignSelf: "flex-start" }} href={`/build/${k}`}>Open the {t.title.toLowerCase()}</Link><button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => router.refresh()}>I&apos;ve run it, check again</button></>}
+        </>
+      );
+    } else if (l.lab === "week" && C) {
+      body = (
+        <>
+          <Chip t="Lab · Your week with AI" /><h2 style={{ fontSize: 22 }}>Your AI routine at work</h2>
+          <p className="soft">One agent for each part of your week. Practise any of them again before you use it on real work.</p>
+          <div className="stack" style={{ gap: 8 }}>{C.opps.slice(0, 5).map((o) => { const A = CAREER_AGENTS[o.id as CareerAgentId]; return A ? <div key={o.id} className="task"><p><strong>{A.name}</strong> · {A.title}</p><Link className="chip line" href={`/career/practice/${o.id}`}>Practise</Link></div> : null; })}</div>
+          <button className="btn btn-primary" style={{ alignSelf: "flex-start" }} onClick={next}>Save my weekly routine</button>
         </>
       );
     } else if (l.lab === "week") {
@@ -255,7 +288,7 @@ export function LessonPlayer(p: {
     const T = SIMTASK[idx];
     body = (
       <>
-        <Chip t="Simulate" /><h2 style={{ fontSize: 22 }}>Try it on your own business</h2>
+        <Chip t="Simulate" /><h2 style={{ fontSize: 22 }}>Try it on your own {C ? "work" : "business"}</h2>
         <p className="soft">Use what you just learned on a real task from your week.</p>
         <div className="task"><p><strong>{idx === 16 && p.timeOther ? p.timeOther : T[0]}</strong></p><span className="chip line">Your task</span></div>
         {simt ? (

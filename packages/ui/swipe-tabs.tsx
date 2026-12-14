@@ -51,8 +51,21 @@ export function SwipeTabs({ tabs, active }: { tabs: { id: string; label: string;
   }, [on]);
 
   const by = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.7, behavior: "smooth" });
+  const next = tabs[on + 1];
   return (
     <>
+      {tabs.length >= 2 && (
+        <div className="tw-card" role="note">
+          <span className="tw-hand" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l4.2.9a2 2 0 0 1 1.6 2.2l-.6 4.4A3 3 0 0 1 14.2 20H11a3 3 0 0 1-2.4-1.2L5.4 14.6a1.4 1.4 0 0 1 2.1-1.8L9 14.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
+          <span className="tw-text">
+            <strong>{tabs.length} simulations to watch</strong>
+            <span>{hover ? "Scroll the tabs sideways, or use the arrows" : "Swipe the tabs below sideways"} to see them all. You are on {on + 1} of {tabs.length}.</span>
+          </span>
+          {next && <Link className="btn btn-primary btn-sm tw-next" href={next.href}>Next ›</Link>}
+        </div>
+      )}
       <div className={`tabs-wrap${edge.l ? " can-l" : ""}${edge.r ? " can-r" : ""}`}>
         <button className="tw-arr l" aria-label="Previous options" onClick={() => by(-1)}>‹</button>
         <div className="tabs" role="tablist" ref={ref}>
@@ -62,14 +75,6 @@ export function SwipeTabs({ tabs, active }: { tabs: { id: string; label: string;
         </div>
         <button className="tw-arr r" aria-label="More options" onClick={() => by(1)}>›</button>
       </div>
-      {tabs.length >= 3 && (
-        <div className="tw-hint">
-          <span className="tw-hand" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l4.2.9a2 2 0 0 1 1.6 2.2l-.6 4.4A3 3 0 0 1 14.2 20H11a3 3 0 0 1-2.4-1.2L5.4 14.6a1.4 1.4 0 0 1 2.1-1.8L9 14.2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </span>
-          <span>{hover ? "Use the arrows or scroll sideways" : "Swipe sideways"} to see all {tabs.length} simulations · {on + 1} of {tabs.length}</span>
-        </div>
-      )}
     </>
   );
 }
@@ -79,9 +84,9 @@ export function PrevNext({ tabs, active, onNext }: { tabs: { id: string; label: 
   const prev = tabs[on - 1], next = tabs[on + 1];
   return (
     <nav className="pv-steps" aria-label="Simulations">
-      {prev ? <Link className="btn btn-ghost" href={prev.href}>‹ {prev.label}</Link> : <span />}
-      <span className="soft small">{on + 1} of {tabs.length}</span>
-      {next ? <Link className="btn btn-primary" href={next.href} onClick={onNext}>Next: {next.label} ›</Link> : <span />}
+      {prev ? <Link className="btn btn-ghost pv-prev" href={prev.href} aria-label={`Back to ${prev.label}`}><span>‹ {prev.label}</span></Link> : <span />}
+      <span className="soft small pv-count">{on + 1} of {tabs.length}</span>
+      {next ? <Link className="btn btn-primary pv-next" href={next.href} onClick={onNext} aria-label={`Next: ${next.label}`}><span>Next: {next.label}</span> ›</Link> : <span />}
     </nav>
   );
 }

@@ -2,7 +2,18 @@
 import { CHECKUP_QUESTIONS, type CheckupAnswers, GOALS, type GoalId } from "./content";
 import type { AgentKind } from "@mafoh/agents/catalogue";
 
-export const READY: [string, "mint" | "sun" | "lilac"][] = [["Ready now", "mint"], ["Soon", "sun"], ["Later", "lilac"]];
+/** A Check-up question by id (questions can be added or reordered without breaking the map). */
+const Q = (id: (typeof CHECKUP_QUESTIONS)[number]["id"]) => CHECKUP_QUESTIONS.find((q) => q.id === id)!;
+
+/**
+ * How soon to use AI on a part of the business, by MapPart.ready: [priority, what to do, chip colour, one-line why].
+ * Worded as a plain instruction so an owner knows what to do with it.
+ */
+export const READY: [string, string, "mint" | "sun" | "lilac", string][] = [
+  ["High priority", "Use AI here now", "mint", "AI can take a big part of this off your hands, starting now."],
+  ["Medium priority", "Use AI after the basics", "sun", "AI can help here once a few basics are in place, like a written price list."],
+  ["Low priority", "Explore AI later", "lilac", "Fix the bigger parts first. AI can help here later on."],
+];
 
 export interface MapPart {
   k: string;
@@ -22,13 +33,13 @@ export function mapParts(a: CheckupAnswers): MapPart[] {
   const t = (i: number) => has(a, "time", i);
   const v = volumeN(a);
   const P: Omit<MapPart, "pct">[] = [
-    { k: "Customers", ic: "Customers", w: 3 + (t(0) ? 4 : 0) + (v >= 60 ? 2 : 0), ready: has(a, "channels", 0) || has(a, "channels", 1) ? 0 : 1, note: `${CHECKUP_QUESTIONS[3].opts[a.volume ?? 1]} messages on a busy day` },
-    { k: "Marketing", ic: "Marketing", w: 2 + (t(1) ? 4 : 0), ready: 0, note: `You post: ${CHECKUP_QUESTIONS[6].opts[a.posts ?? 0].toLowerCase()}` },
+    { k: "Customers", ic: "Customers", w: 3 + (t(0) ? 4 : 0) + (v >= 60 ? 2 : 0), ready: has(a, "channels", 0) || has(a, "channels", 1) ? 0 : 1, note: `${Q("volume").opts[a.volume ?? 1]} messages on a busy day` },
+    { k: "Marketing", ic: "Marketing", w: 2 + (t(1) ? 4 : 0), ready: 0, note: `You post: ${Q("posts").opts[a.posts ?? 0].toLowerCase()}` },
     { k: "Sales and prices", ic: "Sales", w: 2 + (t(2) ? 4 : 0) + (a.prices === 0 ? 2 : 0), ready: a.prices === 0 ? 1 : 0, note: `Prices shared ${["from memory", "from a written list", "from a catalogue", "from a spreadsheet"][a.prices ?? 0]}` },
     { k: "Stock and operations", ic: "Stock", w: 1 + (t(3) ? 4 : 0), ready: 1, note: t(3) ? "Takes a lot of your time" : "Day-to-day running" },
     { k: "Money", ic: "Money", w: 1 + (t(5) ? 4 : 0), ready: 2, note: t(5) ? "Bookkeeping takes a lot of your time" : "Records and payments" },
   ];
-  if ((a.size ?? 0) > 0) P.push({ k: "People", ic: "People", w: 1 + (t(4) ? 3 : 0), ready: 1, note: `${CHECKUP_QUESTIONS[1].opts[a.size!]} people` });
+  if ((a.size ?? 0) > 0) P.push({ k: "People", ic: "People", w: 1 + (t(4) ? 3 : 0), ready: 1, note: `${Q("size").opts[a.size!]} people` });
   const sum = P.reduce((s, p) => s + p.w, 0);
   return P.map((p) => ({ ...p, pct: Math.round((p.w / sum) * 100) }));
 }

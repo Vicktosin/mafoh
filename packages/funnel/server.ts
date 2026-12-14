@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "@mafoh/db/client";
 import { QUESTION_VERSION, type CheckupAnswers, type GoalId } from "./content";
 import { buildMap, opportunities } from "./map";
+import type { CareerAnswers } from "@mafoh/career/content";
 
 export async function saveCheckup(input: { anonId: string | null; userId: string | null; answers: CheckupAnswers; utm?: Record<string, string> }) {
   const db = await getDb();
@@ -38,8 +39,23 @@ export async function attachCheckups(anonId: string, userId: string) {
 
 export async function latestAnswers(userId: string): Promise<CheckupAnswers | null> {
   const db = await getDb();
-  const [c] = await db.select().from(schema.checkups).where(eq(schema.checkups.userId, userId)).orderBy(desc(schema.checkups.createdAt)).limit(1);
+  const rows = await db.select().from(schema.checkups).where(eq(schema.checkups.userId, userId)).orderBy(desc(schema.checkups.createdAt)).limit(10);
+  const c = rows.find((r) => (r.answers as { track?: string }).track !== "career");
   return c ? (c.answers as CheckupAnswers) : null;
+}
+
+/** Career Check-up: saved as a completed checkup row marked track "career" (anonymous allowed, attached at sign-up). */
+export async function saveCareer(input: { anonId: string | null; userId: string | null; answers: CareerAnswers; company?: string }) {
+  const db = await getDb();
+  const [row] = await db.insert(schema.checkups).values({ anonId: input.anonId, userId: input.userId, answers: { track: "career", company: input.company ?? "", ...input.answers } as Record<string, unknown>, questionVersion: QUESTION_VERSION, completedAt: new Date() }).returning();
+  return row.id;
+}
+
+export async function latestCareer(userId: string): Promise<(CareerAnswers & { company?: string }) | null> {
+  const db = await getDb();
+  const rows = await db.select().from(schema.checkups).where(eq(schema.checkups.userId, userId)).orderBy(desc(schema.checkups.createdAt)).limit(10);
+  const c = rows.find((r) => (r.answers as { track?: string }).track === "career");
+  return c ? (c.answers as CareerAnswers & { company?: string }) : null;
 }
 
 export async function saveImagined(checkupId: string | null, name: string, jobs: string[]) {

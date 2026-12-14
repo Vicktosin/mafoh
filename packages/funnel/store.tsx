@@ -5,7 +5,9 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { CheckupAnswers, GoalId } from "./content";
-import type { JobId } from "@mafoh/agents/catalogue";
+import type { AgentKind, JobId } from "@mafoh/agents/catalogue";
+import type { LevelCode } from "@mafoh/learning/curriculum";
+import type { CareerAgentId, CareerAnswers } from "@mafoh/career/content";
 
 export interface FunnelState {
   goal: GoalId | null;
@@ -17,13 +19,24 @@ export interface FunnelState {
   phone: string;
   agentName: string;
   agentJobs: JobId[];
+  /** The opportunity (agent) the owner picked on the opportunities page; the top one until they choose. */
+  pickedKind: AgentKind | null;
+  /** The level the owner chose on the levels page, before paying. "all": the business bundle; "career": the career bundle. */
+  level: LevelCode | "all" | "career" | null;
+  /** Which path this visitor is on. */
+  track: "business" | "career" | null;
+  /** Career Check-up: answers (inferred from their own words), page, picked agent, and where they work. */
+  career: CareerAnswers;
+  careerStep: number;
+  careerPick: CareerAgentId | null;
+  company: string;
   mapSel: string | null;
   mapSeen: boolean;
   notNow: boolean;
   checkupId: string | null;
 }
 
-const fresh = (): FunnelState => ({ goal: null, other: "", answers: {}, step: 0, ownerName: "", bizName: "", phone: "", agentName: "", agentJobs: [], mapSel: null, mapSeen: false, notNow: false, checkupId: null });
+const fresh = (): FunnelState => ({ goal: null, other: "", answers: {}, step: 0, ownerName: "", bizName: "", phone: "", agentName: "", agentJobs: [], pickedKind: null, level: null, track: null, career: {}, careerStep: 0, careerPick: null, company: "", mapSel: null, mapSeen: false, notNow: false, checkupId: null });
 const KEY = "mafoh-funnel";
 
 interface Ctx { s: FunnelState; set: (p: Partial<FunnelState> | ((s: FunnelState) => Partial<FunnelState>)) => void; ready: boolean; reset: () => void }

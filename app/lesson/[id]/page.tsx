@@ -14,15 +14,17 @@ import { getOrCreateTwin } from "@mafoh/simulation/store";
 import { missionView } from "@mafoh/missions/server";
 import { getFlag } from "@mafoh/admin/settings";
 import { BIZ_TYPES } from "@mafoh/ui/phone/apps";
+import { careerContext, resolveCsim } from "@mafoh/career/server";
+import { careerOpportunities } from "@mafoh/career/map";
 
 async function Inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const s = await learnerSummary();
-  const L = await lessonFor(s.uid, id, s.paid);
+  const L = await lessonFor(s.uid, id, s.access);
   if (!L) notFound();
   if (L.locked) {
-    return <Shell active="roadmap"><Locked title="This lesson is locked" text="Unlock the Business plan to keep going." href="/pay" cta="See the price" /></Shell>;
+    return <Shell active="roadmap"><Locked title="This lesson is locked" text="Unlock this level to keep going." href={`/pay?level=${L.level}`} cta="See the price" /></Shell>;
   }
   const answers = (await latestAnswers(s.uid)) ?? {};
   const levelDef = LEVELS[L.level.code];
@@ -32,6 +34,11 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
     const w = (await getOrCreateTwin(s.uid, async () => ({ bizName: s.biz?.name ?? "Your business", answers }))).state;
     mission = await missionView(s.uid, L.lesson.missionId, w, await getFlag("live_ask_ai").catch(() => false));
     phoneBiz = { name: w.bizName, typeLabel: BIZ_TYPES[w.bizType] ?? "Business", items: w.items.map((i) => ({ n: i.n, p: i.p })), hours: w.hours, delivery: w.delivery, volume: w.volume };
+  }
+  let career = null;
+  if (levelDef?.career) {
+    const c = await careerContext(s.uid);
+    career = { world: c.world, csim: resolveCsim(def?.csim, c.answers), opps: careerOpportunities(c.answers).slice(0, 6).map((o) => ({ id: o.id, title: o.title, impact: o.impact, effort: o.effort })) };
   }
   const ran: Record<string, { score: number }> = {};
   s.runs.forEach((r) => { if (!ran[r.kind]) ran[r.kind] = { score: Math.round(r.score ?? 0) }; });
@@ -46,12 +53,13 @@ async function Inner({ params }: { params: Promise<{ id: string }> }) {
         questions={L.questions.map((q) => ({ id: q.id, text: q.text, options: q.options, tsS: q.tsS, segmentId: q.segmentId }))}
         progress={L.progress}
         biz={{ name: s.biz?.name ?? "Your business", type: s.biz?.type ?? answers.type ?? 7 }}
-        opps={opportunities(answers).map((o) => ({ id: o.id, title: o.title, impact: o.impact, effort: o.effort }))}
+        opps={career ? career.opps : opportunities(answers).map((o) => ({ id: o.id, title: o.title, impact: o.impact, effort: o.effort }))}
         timeAnswers={answers.time ?? []}
         timeOther={answers.timeOther ?? ""}
         ran={ran}
         mission={mission}
         phoneBiz={phoneBiz}
+        career={career}
         agentTitles={Object.fromEntries(Object.entries(AGENTS).map(([k, a]) => [k, { title: a.title, short: a.short }]))}
       />
     </Shell>

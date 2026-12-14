@@ -7,14 +7,15 @@ import { Celebration } from "@mafoh/ui/celebrate";
 import { submitChallengeAction } from "../../actions/learn";
 
 interface CQ { id: string; text: string; options: { k: number; o: string }[] }
-const NEXT: Record<string, [string, number] | null> = { L1: ["L2", 2], L2: ["BL3", 3], BL3: null };
+const NEXT: Record<string, [string, number] | null> = { L1: ["L2", 2], L2: ["BL3", 3], BL3: null, CL3: null };
 const PRAISE: Record<string, string> = {
   L1: "Not long ago AI felt like a mystery. Look at you now.",
   L2: "You built agents that stay safe. That is a real skill.",
   BL3: "You tested AI on your own business before touching a thing. That is how it is done.",
+  CL3: "You built agents for your own job and checked them before they touched real work. That is how it is done.",
 };
 
-export function ChallengeView({ code, n, cert, questions }: { code: string; n: number; name: string; cert: string; questions: CQ[] }) {
+export function ChallengeView({ code, n, cert, questions, career = false }: { career?: boolean; code: string; n: number; name: string; cert: string; questions: CQ[] }) {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [ans, setAns] = useState<{ id: string; a: number }[]>([]);
@@ -22,7 +23,7 @@ export function ChallengeView({ code, n, cert, questions }: { code: string; n: n
   const [err, setErr] = useState("");
 
   if (res) {
-    const nx = NEXT[code];
+    const nx = career && code === "L2" ? (["CL3", 3] as [string, number]) : NEXT[code];
     const certified = res.pass && !!res.verifyCode;
     const left = res.missionsLeft.map((id) => Number(id.split("-")[1])).filter(Boolean);
     const lessons = left.length === 1 ? `lesson ${left[0]}` : `lessons ${left.slice(0, -1).join(", ")} and ${left[left.length - 1]}`;

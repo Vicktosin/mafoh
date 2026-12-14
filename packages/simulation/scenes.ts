@@ -370,4 +370,4 @@ export function idealAgent(k: AgentKind, name: string, w: World): AgentConfig {
 }
 
 /** Business type label used in scene text (for example on the website). */
-export const bizTypeLabel = (w: World) => CHECKUP_QUESTIONS[0].opts[w.bizType] ?? "";
+export const bizTypeLabel = (w: World) => CHECKUP_QUESTIONS.find((q) => q.id === "type")!.opts[w.bizType] ?? "";

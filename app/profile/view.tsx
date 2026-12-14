@@ -7,7 +7,7 @@ import { track } from "@mafoh/engagement/analytics";
 import { consentAction, deleteAccountAction, deleteBusinessDataAction, savePrefsAction, saveProfileAction } from "../actions/profile";
 import { logoutAction } from "../actions/auth";
 
-export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs }: { name: string; phone: string; bizName: string; paid: boolean; consent: { whatsapp: boolean; sms: boolean }; certs: { code: string; cert: string }[] }) {
+export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs, career = false }: { career?: boolean; name: string; phone: string; bizName: string; paid: boolean; consent: { whatsapp: boolean; sms: boolean }; certs: { code: string; cert: string }[] }) {
   const router = useRouter();
   const prefs = usePrefs();
   const [name, setName] = useState(n0);
@@ -34,8 +34,8 @@ export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs
 
       <div className="card stack" style={{ gap: 6 }}>
         <strong>Your plan</strong>
-        <span className="soft">{paid ? "Mafoh for Business · all simulators and lessons unlocked" : "Free plan · Business Map, opportunities and the first 3 lessons"}</span>
-        {!paid && <Link className="btn btn-primary btn-sm" href="/pay" style={{ alignSelf: "flex-start" }}>Unlock the Business plan</Link>}
+        <span className="soft">{paid ? `Mafoh for ${career ? "Work" : "Business"} · lessons and simulators unlocked` : `Free plan · ${career ? "Career" : "Business"} Map, opportunities and the first 3 lessons`}</span>
+        {!paid && <Link className="btn btn-primary btn-sm" href={career ? "/career/levels" : "/levels"} style={{ alignSelf: "flex-start" }}>Choose a level</Link>}
       </div>
 
       {certs.length > 0 && (

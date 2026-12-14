@@ -4,7 +4,7 @@ import { listMissions } from "@mafoh/admin/api";
 import { adminGate } from "../ui";
 import { MissionForm, RulesForm } from "./form";
 
-const LEVELS = ["L1", "L2", "BL3", "L4"];
+const LEVELS = ["L1", "L2", "BL3", "CL3", "L4"];
 
 async function Inner() {
   return adminGate(["content_admin"], "/admin/missions", async (a) => {

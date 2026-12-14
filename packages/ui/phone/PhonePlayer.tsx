@@ -38,6 +38,8 @@ export interface PhonePlayerProps {
   volume?: number;
   /** Extra posts to fill the social profile grid. */
   fillerPosts?: Post[];
+  /** Big post images are made by an image model (the free preview), instead of flat illustrations. */
+  aiImages?: boolean;
 }
 
 export function PhonePlayer(props: PhonePlayerProps) {
@@ -329,7 +331,7 @@ function Player(p: PhonePlayerProps & { scenes: SceneList }) {
   }, [st, explore, auto, scenes, steps, i, speed]);
 
   const nCount = Math.max(0, nq.length - nseen);
-  const ctx: PhoneCtxValue = { biz, agentName, act, typing, lowData, nCount };
+  const ctx: PhoneCtxValue = { biz, agentName, act, typing, lowData, nCount, aiImages: !!p.aiImages && !lowData };
 
   // Screen for the current state.
   let screen: ReactNode = null;

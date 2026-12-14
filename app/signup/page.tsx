@@ -6,6 +6,7 @@ import { Foh, Icon, Logo } from "@mafoh/ui";
 import { useFunnel } from "@mafoh/funnel/store";
 import { track } from "@mafoh/engagement/analytics";
 import { completeSignupAction, testLoginAction } from "../actions/auth";
+import { setTrackAction } from "../actions/funnel";
 import { EmailCode, GoogleButton, OrLine } from "../components/auth";
 import { authError, callbackUrl, supabase, supabaseReady } from "../lib/supabase-browser";
 import { PasswordInput } from "../components/password-input";
@@ -23,14 +24,16 @@ export default function Signup() {
   const [err, setErr] = useState<{ field?: "email" | "password"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null), pwRef = useRef<HTMLInputElement>(null);
-  const didCheckup = s.answers.type != null;
+  const career = s.track === "career" && s.career.role != null;
+  const didCheckup = s.answers.type != null || career;
 
   /** Signed in: save the Check-up to the new account, then ask for the business name. */
   const finish = async (method: string) => {
     const r = await completeSignupAction({ goal: s.goal, answers: { type: s.answers.type ?? null, size: s.answers.size ?? null, channels: s.answers.channels } });
     if ("error" in r) { setBusy(false); return setErr({ text: r.error }); }
     track("signup_completed", { method });
-    router.push(r.needsDetails ? "/welcome/details" : didCheckup ? "/checkup/building" : "/home");
+    if (career && !r.needsDetails) await setTrackAction("career");
+    router.push(r.needsDetails ? "/welcome/details" : career ? "/career/map" : didCheckup ? "/checkup/building" : "/home");
   };
 
   /** Point at the field that needs fixing: red outline, message under it, and the keyboard opens there. */
@@ -56,13 +59,13 @@ export default function Signup() {
 
   const fieldErr = (f: "email" | "password") => (err?.field === f ? <span className="small" role="alert" style={{ color: "var(--error)", fontWeight: 600 }}>{err.text}</span> : null);
   const red = (f: "email" | "password") => (err?.field === f ? { borderColor: "var(--error)" } : undefined);
-  const loginHref = didCheckup ? "/login?next=%2Fcheckup%2Fbuilding" : "/login";
+  const loginHref = career ? "/login?next=%2Fcareer%2Fmap" : didCheckup ? "/login?next=%2Fcheckup%2Fbuilding" : "/login";
 
   return (
     <div className="ob">
       <div className="row between"><Logo />{didCheckup && <span className="chip mint"><Icon name="check" /> Check-up done</span>}</div>
       <Foh mood="cheering" size={80} />
-      <h1 style={{ fontSize: 30 }}>{didCheckup ? "Create your free account to see your Business Map" : "Create your free account"}</h1>
+      <h1 style={{ fontSize: 30 }}>{career ? "Create your free account to see your Career Map" : didCheckup ? "Create your free account to see your Business Map" : "Create your free account"}</h1>
       <p className="soft">{didCheckup ? "Your answers are saved to your account, so you can come back to your map, your opportunities and your results anytime." : "So you can come back to your progress anytime."}</p>
       {codeStep ? (
         <EmailCode email={email.trim()} onVerified={() => finish("email")} onBack={() => { setCodeStep(false); setErr(null); }} />

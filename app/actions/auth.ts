@@ -10,7 +10,7 @@ import { clearSession, createTestSession, getAnonId, getSession, testLoginAllowe
 import { authUser } from "@mafoh/identity/supabase";
 import { createUser, findUserByEmail, findUserByPhone, findUserByRefCode, getUser, linkAuth, marketingConsents, setMarketingConsent, setPhone, updateUser } from "@mafoh/identity/users";
 import { recordReferral } from "@mafoh/engagement/server";
-import { promoteIfListedAdmin } from "@mafoh/admin/auth";
+import { ADMIN_ROLES, promoteIfListedAdmin, type AdminRole } from "@mafoh/admin/auth";
 import { attachCheckups } from "@mafoh/funnel/server";
 import { getBusiness, upsertBusiness } from "@mafoh/business/server";
 
@@ -97,6 +97,23 @@ const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && 
  * After logging in: where to go next. A Supabase user with no Mafoh account yet finishes sign-up first; an account
  * with no business name yet gives it before the map. A Check-up taken before logging in is saved to the account.
  */
+/**
+ * The admin sign-in (/admin/login), kept apart from the learner login. The account must hold an admin role
+ * (or be listed in ADMIN_EMAILS); the dashboard then asks for the 2FA code.
+ */
+export async function adminSignInAction(): Promise<{ next: string } | { error: string }> {
+  const s = await getSession();
+  if (!s) return { error: "Wrong email or password." };
+  const u = await getUser(s.uid);
+  await promoteIfListedAdmin(s.uid, u?.email ?? null);
+  const role = (await getUser(s.uid))?.role as AdminRole | undefined;
+  if (!role || !ADMIN_ROLES.includes(role)) {
+    await clearSession();
+    return { error: "This account does not have admin access." };
+  }
+  return { next: "/admin" };
+}
+
 export async function afterSignInAction(nextRaw?: unknown): Promise<{ next: string } | { error: string }> {
   const s = await getSession();
   if (!s) return (await authUser()) ? { next: "/signup/finish" } : { error: "We could not sign you in. Try again." };

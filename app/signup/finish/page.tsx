@@ -6,6 +6,7 @@ import { Foh, Logo } from "@mafoh/ui";
 import { useFunnel } from "@mafoh/funnel/store";
 import { track } from "@mafoh/engagement/analytics";
 import { completeSignupAction } from "../../actions/auth";
+import { setTrackAction } from "../../actions/funnel";
 
 /** After Google sign-in or the email confirmation link: save the account and Check-up, then continue. */
 export default function SignupFinish() {
@@ -21,7 +22,9 @@ export default function SignupFinish() {
     if (r.created) track("signup_completed", { method: "google_or_link" });
     const n = new URLSearchParams(location.search).get("next");
     const next = n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/signup") ? n : null;
-    const after = next ?? (s.answers.type != null ? "/checkup/building" : "/home");
+    const career = s.track === "career" && s.career.role != null;
+    if (career && !r.needsDetails) await setTrackAction("career");
+    const after = next ?? (career ? "/career/map" : s.answers.type != null ? "/checkup/building" : "/home");
     // New account: name the business first (then the twin intro and the map).
     router.replace(r.needsDetails ? (next ? `/welcome/details?next=${encodeURIComponent(next)}` : "/welcome/details") : after);
   }, [s, router]);

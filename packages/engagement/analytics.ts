@@ -21,6 +21,8 @@ export type AnalyticsEvent =
   | ["payment_failed", { reason: string }]
   | ["low_data_toggled", { on: boolean }]
   | ["curriculum_viewed", Record<string, never>]
+  | ["levels_viewed", Record<string, never>]
+  | ["level_chosen", { level: string; recommended: string }]
   | ["curriculum_level_opened", { level: string }]
   | ["curriculum_cta_clicked", { where?: string }]
   | ["mission_started", { id: string }]

@@ -88,7 +88,7 @@ export async function closeAccount(userId: string) {
   await db.update(schema.users).set({ deletedAt: new Date(), authId: null, phone: null, email: null, name: null }).where(eq(schema.users.id, userId));
 }
 
-export async function updateUser(id: string, p: { name?: string; prefs?: Record<string, unknown> }) {
+export async function updateUser(id: string, p: { name?: string; prefs?: Record<string, unknown>; mode?: "business" | "career" }) {
   const db = await getDb();
   await db.update(schema.users).set(p).where(eq(schema.users.id, id));
 }

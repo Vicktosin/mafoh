@@ -74,7 +74,7 @@ export function SettingsView({ settings, flags, prices, keys }: { settings: Reco
         <span className="soft small">Naira is for buyers in Nigeria. Buyers in other countries see the US dollar price and pay by card through Paystack; leave dollars empty to sell only in naira. Dollar payments need international payments and USD switched on in your Paystack dashboard. &quot;Was&quot; is the crossed-out price on the pay page (optional).</span>
         {pr.map((p, i) => (
           <div key={p.product} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-            <span style={{ fontWeight: 700 }}>{p.product === "biz" ? "Business plan (pay once)" : p.product === "biz_inst" ? "Business plan, each instalment" : `Single level ${p.product}`}</span>
+            <span style={{ fontWeight: 700 }}>{p.product === "biz" ? "Business plan (pay once)" : p.product === "biz_inst" ? "Business plan, each instalment" : p.product === "career" ? "Career plan (pay once)" : p.product === "career_inst" ? "Career plan, each instalment" : `Single level ${p.product}`}</span>
             <div className="row">
               <label className="fl">Naira (₦)<input className="inp" inputMode="numeric" style={{ width: 120 }} value={p.naira} onChange={(e) => edit(i, "naira", e.target.value)} /></label>
               <label className="fl">Was (₦)<input className="inp" inputMode="numeric" style={{ width: 120 }} value={p.wasNaira} onChange={(e) => edit(i, "wasNaira", e.target.value)} /></label>

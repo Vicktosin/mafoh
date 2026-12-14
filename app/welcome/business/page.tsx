@@ -3,14 +3,17 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Foh } from "@mafoh/ui";
 import { getSession } from "@mafoh/identity/session";
-import { hasBusinessPlan } from "@mafoh/billing/server";
+import { levelAccess } from "@mafoh/billing/server";
+import { LEVELS } from "@mafoh/learning/curriculum";
 import { getBusiness } from "@mafoh/business/server";
 import { Confetti } from "@mafoh/ui/confetti";
 
 async function WelcomeInner() {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (!(await hasBusinessPlan(s.uid))) redirect("/pay");
+  const access = await levelAccess(s.uid);
+  if (access !== true && !access.length) redirect("/levels");
+  const unlocked = access === true ? null : access.map((c) => `Level ${LEVELS[c].n}: ${LEVELS[c].short}`).join(", ");
   const biz = await getBusiness(s.uid);
   return (
     <div className="ob">
@@ -19,7 +22,7 @@ async function WelcomeInner() {
       <Foh mood="proud" size={120} />
       <span className="over coral">Payment successful</span>
       <h1 style={{ fontSize: 34 }}>Welcome to Mafoh for Business</h1>
-      <p className="soft" style={{ fontSize: 16 }}>Everything for {biz?.name ?? "your business"} is unlocked: the agent builder, your lessons and your Toolkit.</p>
+      <p className="soft" style={{ fontSize: 16 }}>{unlocked ? <>Unlocked for {biz?.name ?? "your business"}: <strong>{unlocked}</strong>. You can add the other levels any time.</> : <>Everything for {biz?.name ?? "your business"} is unlocked: the agent builder, your lessons and your Toolkit.</>}</p>
       <div className="card stack" style={{ gap: 8 }}>
         <strong>Two quick steps</strong>
         <span className="soft">1. Bring in your business data: price list, photos, customers. About 5 minutes.</span>

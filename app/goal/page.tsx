@@ -19,8 +19,9 @@ export default function GoalPage() {
     if (!s.goal) return setErr("Pick one to continue.");
     if (s.goal === "other" && !s.other.trim()) return setErr("Tell us in a few words, or pick another option.");
     const g = GOALS.find((x) => x.id === s.goal)!;
-    if (g.path === "Business") { set({ step: 0 }); router.push("/checkup"); return; }
-    setWaitlist(true);
+    if (g.path === "Business") { set({ step: 0, track: "business" }); router.push("/checkup"); return; }
+    // Work goals: Mafoh for careers (the Career Check-up).
+    set({ track: "career", careerStep: 0 }); router.push("/career");
   };
 
   if (waitlist) {

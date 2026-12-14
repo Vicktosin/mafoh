@@ -21,6 +21,8 @@ export interface PhoneCtxValue {
   typing: TypingTarget | null;
   lowData: boolean;
   nCount: number;
+  /** Big post tiles use an AI-made photo (see AiPhoto). */
+  aiImages?: boolean;
 }
 export const PhoneCtx = createContext<PhoneCtxValue | null>(null);
 export function usePhone(): PhoneCtxValue {
@@ -68,10 +70,14 @@ export function Chev({ light = false, cls = "" }: { light?: boolean; cls?: strin
 }
 
 export function PostTile({ p, big = false }: { p: Post; big?: boolean }) {
-  const { biz } = usePhone();
+  const { biz, aiImages } = usePhone();
   const priced = p.type === "Offer" || p.type === "New in";
+  const photo = useAiPhoto(big && !!aiImages ? `${p.item.n}|${biz.typeLabel}` : null);
   return (
-    <div className="ptile" style={{ background: p.pal[0], color: p.pal[1] }}>
+    <div className={`ptile${photo ? " photo" : ""}`} style={{ background: p.pal[0], color: photo ? "#fff" : p.pal[1] }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- generated image, sized by CSS */}
+      {photo && <img className="pphoto" src={photo} alt={`${p.item.n}, made by AI`} />}
+      {photo && <span className="pai">Made by AI</span>}
       <span className="ptype">{p.type}</span>
       <span className="ptitle" style={{ fontSize: big ? 30 : 15 }}>{p.title}</span>
       <span className="pline">{p.line}</span>
@@ -122,4 +128,42 @@ export function Typed({ text, active, delay, dur, lowData }: { text: string; act
       {text.slice(0, n)}
     </span>
   );
+}
+
+/**
+ * One AI-made product photo for a post, in the free preview (founder: make the demo look real).
+ * Mafoh's server makes it with the configured image model (/api/preview-image). Without one, the visitor's browser asks
+ * the free keyless Pollinations service directly. Until it arrives, or if it fails, the flat tile shows. At most
+ * MAX_PHOTOS different photos per visit, to stay inside the free daily allowance.
+ */
+const MAX_PHOTOS = 3;
+const photoCache = new Map<string, string | null>();
+const photoWait = new Map<string, Promise<string | null>>();
+
+function loadImage(src: string) {
+  return new Promise<string | null>((ok) => { const im = new Image(); im.onload = () => ok(src); im.onerror = () => ok(null); im.src = src; });
+}
+
+async function fetchPhoto(key: string): Promise<string | null> {
+  const [item, type] = key.split("|");
+  const q = new URLSearchParams({ item, type });
+  const own = await loadImage(`/api/preview-image?${q}`);
+  if (own) return own;
+  const prompt = `Professional product advert photo of ${item} for a small ${type.toLowerCase()} business in Nigeria, bright natural light, clean background, appetising, high detail, no text`;
+  return loadImage(`https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=768&nologo=true&model=flux&seed=${item.length * 97}`);
+}
+
+export function useAiPhoto(key: string | null) {
+  const [src, setSrc] = useState<string | null>(() => (key ? photoCache.get(key) ?? null : null));
+  useEffect(() => {
+    if (!key || typeof window === "undefined") return;
+    if (!photoWait.has(key)) {
+      if (photoWait.size >= MAX_PHOTOS) return;
+      photoWait.set(key, fetchPhoto(key).then((u) => { photoCache.set(key, u); return u; }));
+    }
+    let live = true;
+    photoWait.get(key)!.then((u) => { if (live) setSrc(u); });
+    return () => { live = false; };
+  }, [key]);
+  return src;
 }

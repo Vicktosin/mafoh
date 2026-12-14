@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@mafoh/ui";
 import { BackLink } from "@mafoh/ui/prefs";
-import { JOBS } from "@mafoh/agents/catalogue";
+import { AGENTS, JOBS } from "@mafoh/agents/catalogue";
 import { bizNameOf, useFunnel } from "@mafoh/funnel/store";
 import { track } from "@mafoh/engagement/analytics";
 import { imagineAction } from "../actions/funnel";
@@ -24,7 +24,7 @@ export default function Imagine() {
     <div className="ob">
       <div className="row between"><Logo /><BackLink href="/opportunities" label="My opportunities" /></div>
       <span className="chip lilac" style={{ alignSelf: "flex-start" }}>Imagine it</span>
-      <h1 style={{ fontSize: 32 }}>Imagine you built your own AI agent for {bizNameOf(s)}</h1>
+      <h1 style={{ fontSize: 32 }}>Imagine you built your own {s.pickedKind ? AGENTS[s.pickedKind].title.toLowerCase() : "AI agent"} for {bizNameOf(s)}</h1>
       <p className="soft" style={{ fontSize: 16 }}>An agent is AI that works for you: it answers customers, sells, posts and keeps watch. First, give yours a name.</p>
       <label className="fl">Your agent&apos;s name
         <input className="inp" value={name} onChange={(e) => { set({ agentName: e.target.value.slice(0, 16) }); setErr(""); }} placeholder="For example: Dash" maxLength={16} />
@@ -36,6 +36,7 @@ export default function Imagine() {
       </div>
       <div className="stack" style={{ gap: 8 }}>
         <span className="fl">What should it take care of?</span>
+        <span className="soft small">{s.pickedKind ? "Your pick is ticked. Add more if you like, or change it." : "Pick one or more."}</span>
         {JOBS.map(([id, n, d]) => (
           <button key={id} className="opt" aria-pressed={s.agentJobs.includes(id)} onClick={() => set((c) => ({ agentJobs: c.agentJobs.includes(id) ? c.agentJobs.filter((x) => x !== id) : [...c.agentJobs, id] }))}>
             <span className="dot sq" />

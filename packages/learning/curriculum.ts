@@ -5,9 +5,9 @@
  * Questions are placeholders written from each lesson's brief until the video's transcript is added.
  */
 
-export type LevelCode = "L1" | "L2" | "BL3" | "L4";
+export type LevelCode = "L1" | "L2" | "BL3" | "CL3" | "L4";
 export type Habit = "Choose" | "Tell" | "Check" | "Care";
-export type LabType = "mission" | "prompt" | "safe" | "pickopp" | "sim" | "week" | "myths" | "xray" | "hunt" | "agent";
+export type LabType = "mission" | "prompt" | "safe" | "pickopp" | "sim" | "week" | "myths" | "xray" | "hunt" | "agent" | "csim";
 
 export interface VideoBrief { cover: string; length: string; search: string[] }
 export interface LessonDef {
@@ -22,13 +22,15 @@ export interface LessonDef {
   missionLine: string;
   q: [string, string[], number];
   lab: LabType;
-  pv?: "restock" | "post" | "reply" | "price";
+  pv?: "restock" | "post" | "reply" | "price" | "email";
   sim?: "wa" | "cs" | "sb";
+  /** Career simulator lab: a career agent id, or "role" for the learner's own job agent. */
+  csim?: string;
   mod?: string;
 }
 export interface LevelDef {
   code: LevelCode; n: number; name: string; short: string; cert: string; canDo: string; practice: string; hours: number;
-  business?: boolean; draft?: boolean; lessons: LessonDef[];
+  business?: boolean; career?: boolean; draft?: boolean; lessons: LessonDef[];
 }
 
 const b = (cover: string, length: string, ...search: string[]): VideoBrief => ({ cover, length, search });
@@ -211,6 +213,49 @@ export const LEVELS: Record<LevelCode, LevelDef> = {
         q: ["How do you know AI is really helping?", ["Measure time and results before and after", "Guess", "Ask a friend"], 0] },
     ],
   },
+  CL3: {
+    code: "CL3", n: 3, name: "Apply it: AI in your job", short: "Your job", cert: "Mafoh AI for Work", hours: 5, career: true,
+    canDo: "Build and test agents for the everyday work every job shares (email, meetings, reports, spreadsheets, research) and for your own job's core tasks",
+    practice: "Career agent builder and the work laptop simulator",
+    lessons: [
+      { t: "Career Map: choose your first move", mins: 10, habit: "Choose", mission: "CL3-01", lab: "pickopp", mod: "Career Map",
+        outcome: "Pick the first task to hand to AI from your Career Map.", missionLine: "Pick your first move from your Career Map",
+        brief: b("Where AI helps office workers first: email, documents, meetings, data; how to pick the task that saves the most time.", "6 to 10 min", "how to use AI at work", "AI productivity for office workers"),
+        q: ["Which task should you hand to AI first?", ["A repeated task that eats your week", "Your most important decision", "Something you have never done"], 0] },
+      { t: "Safe AI at work", mins: 12, habit: "Care", mission: "CL3-02", lab: "safe", mod: "Safe AI",
+        outcome: "Keep your employer's and customers' data safe, follow company AI rules, and stay accountable for your work.", missionLine: "Safety lab: what is safe to paste at work",
+        brief: b("Company data and confidentiality; staff and customer personal data; company AI policies; checking and owning AI-assisted work; Nigeria Data Protection Act basics.", "8 to 12 min", "AI at work data privacy", "company AI policy explained"),
+        q: ["You want AI to summarise a contract with a client's bank details. You should...", ["Remove the private details first, and follow your company's AI rules", "Paste the whole contract into any free tool", "Share it in the office group chat"], 0] },
+      { t: "Email A: replies that sound like you", mins: 14, habit: "Tell", mission: "CL3-03", lab: "prompt", pv: "email", mod: "Email",
+        outcome: "Write prompts that turn an email into a clear, polite reply with the right facts.", missionLine: "Prompt lab: a reply to a client that sounds like you",
+        brief: b("Using AI for email: summarising long threads, drafting replies, tone, never inventing dates or promises.", "8 to 12 min", "use ChatGPT for email", "AI email writing tips"),
+        q: ["Before sending an AI-drafted email, you must check...", ["Names, dates, numbers and promises", "Only the spelling", "Nothing, AI is always right"], 0] },
+      { t: "Email B: your inbox assistant", mins: 12, habit: "Check", mission: "CL3-04", lab: "csim", csim: "inbox", mod: "Email",
+        outcome: "Build and test an inbox assistant that sorts, drafts and waits for your approval.", missionLine: "Inbox assistant on the work laptop",
+        brief: b("Email assistants and automations: labels, drafts, approval before sending.", "6 to 10 min", "AI email assistant", "Gmail AI automation"),
+        q: ["Why should an inbox assistant ask before sending?", ["So a person catches wrong facts before a client sees them", "Because AI cannot type", "To slow you down"], 0] },
+      { t: "Meetings and reports", mins: 14, habit: "Tell", mission: "CL3-05", lab: "csim", csim: "reports", mod: "Documents",
+        outcome: "Turn meeting notes and numbers into minutes and a first-draft report, using only real figures.", missionLine: "Report writer on the work laptop",
+        brief: b("AI meeting notes and action items; drafting reports from notes and spreadsheets; checking every number.", "8 to 12 min", "AI meeting notes", "write reports with AI"),
+        q: ["An AI report says sales grew 40%. Your sheet says 26%. You...", ["Fix it, and tell the AI to use only your sheet's numbers", "Keep 40%, it sounds better", "Delete the report"], 0] },
+      { t: "Spreadsheets: clean, total and explain", mins: 14, habit: "Check", mission: "CL3-06", lab: "csim", csim: "data", mod: "Spreadsheets",
+        outcome: "Use AI to clean data, add real formulas and explain what the numbers say.", missionLine: "Spreadsheet analyst on the work laptop",
+        brief: b("AI in Excel and Google Sheets: cleaning data, formulas, charts, and checking the results.", "8 to 12 min", "AI for Excel", "ChatGPT Excel formulas"),
+        q: ["The safest way for AI to handle a duplicate row is to...", ["Mark it, so a person can check", "Delete it without telling anyone", "Ignore it"], 0] },
+      { t: "Your job's own agent", mins: 14, habit: "Tell", mission: "CL3-07", lab: "csim", csim: "role", mod: "Your job",
+        outcome: "Build and test an agent for your own job's core task, with the right tools and approvals.", missionLine: "Your job's agent on the work laptop",
+        brief: b("AI agents for customer service, sales, marketing, finance, HR, admin and job search; where people stay in charge.", "8 to 12 min", "AI agents for work", "AI in customer service sales HR"),
+        q: ["An agent wants to send money, reject a candidate or publish a post. It should...", ["Wait for a person's approval", "Go ahead, it is faster", "Never be allowed to draft it"], 0] },
+      { t: "Research and presentations", mins: 12, habit: "Choose", mission: "CL3-08", lab: "csim", csim: "research", mod: "Research",
+        outcome: "Get a sourced research brief and turn it into a short presentation.", missionLine: "Research assistant on the work laptop",
+        brief: b("AI research with sources; spotting old or weak sources; turning a brief into slides.", "6 to 10 min", "AI research assistant", "make presentations with AI"),
+        q: ["A good AI research brief always has...", ["A source for every fact", "As many pages as possible", "No dates"], 0] },
+      { t: "Your week with AI at work", mins: 12, habit: "All four", mission: "CL3-09", lab: "week", mod: "Your week",
+        outcome: "Plan a weekly routine with your agents and measure the hours they give back.", missionLine: "Your agents across a working week",
+        brief: b("Building AI habits at work; measuring time saved; showing your manager the results.", "6 to 10 min", "AI productivity routine", "measure time saved with AI"),
+        q: ["How do you show AI is really helping your work?", ["Measure the time and results before and after", "Say it feels faster", "Use more AI tools"], 0] },
+    ],
+  },
   L4: {
     code: "L4", n: 4, name: "Run your business with AI (capstone)", short: "Capstone", cert: "Mafoh AI Business Leader", hours: 6, business: true, draft: true,
     canDo: "Run the whole business for a simulated week with a team of agents, measure the results and plan going live",
@@ -252,7 +297,7 @@ export const LEVELS: Record<LevelCode, LevelDef> = {
   },
 };
 
-export const LEVEL_ORDER: LevelCode[] = ["L1", "L2", "BL3", "L4"];
+export const LEVEL_ORDER: LevelCode[] = ["L1", "L2", "BL3", "CL3", "L4"];
 export const HABITS: Record<Habit, string> = {
   Choose: "Decide what to hand to AI",
   Tell: "Describe the task clearly",

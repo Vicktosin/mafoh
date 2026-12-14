@@ -13,7 +13,7 @@ describe("database", () => {
     await seedBase(db);
     await seedBase(db);
     const lv = await db.select().from(schema.levels);
-    expect(lv.map((l) => l.code).sort()).toEqual(["BL3", "L1", "L2", "L4"]);
+    expect(lv.map((l) => l.code).sort()).toEqual(["BL3", "CL3", "L1", "L2", "L4"]);
     expect(lv.find((l) => l.code === "L4")?.status).toBe("draft");
     const ls = await db.select().from(schema.lessons);
     expect(ls).toHaveLength(41); // 12 + 12 + 9 + 8 (Level 4 is a draft)

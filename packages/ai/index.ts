@@ -9,6 +9,11 @@ import { callAi, type AiSettings, type CallInput, type GatewayDeps, type TierCon
 import { practiceProvider } from "./providers/practice";
 import { anthropicProvider, setAnthropicKeySource } from "./providers/anthropic";
 import { cachedKey, refreshKeys } from "@mafoh/admin/keys";
+import { hasPool, hasPoolCached, poolChat, poolEntries } from "./pool-server";
+import type { Provider } from "./types";
+
+/** The admin key pool as one provider: tiers name it "pool:auto" and every call rotates across the text keys. */
+const poolProvider: Provider = { id: "pool", available: () => hasPoolCached("text"), call: (_model, req) => poolChat(req) };
 
 setAnthropicKeySource(() => cachedKey("anthropic"));
 import type { Tier } from "./types";
@@ -20,9 +25,10 @@ export type { PracticeFn } from "./providers/practice";
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
 export const dbDeps: GatewayDeps = {
-  providers: { practice: practiceProvider, anthropic: anthropicProvider },
+  providers: { practice: practiceProvider, anthropic: anthropicProvider, pool: poolProvider },
   async settings(): Promise<AiSettings> {
     await refreshKeys();
+    await poolEntries();
     return {
       tiers: await getSetting<Record<Tier, TierConfig>>("ai.tiers"),
       prices: await getSetting<AiSettings["prices"]>("ai.prices"),
@@ -32,6 +38,8 @@ export const dbDeps: GatewayDeps = {
     };
   },
   async record(r) {
+    // The pool records each call itself, with the key that answered.
+    if (r.provider === "pool") return;
     const db = await getDb();
     await db.insert(schema.aiCalls).values({ ...r, cached: false });
   },
@@ -49,4 +57,4 @@ export const ai = {
 };
 
 /** True when any real provider has a key, so live mode is possible at all. */
-export const liveCapable = async () => { await refreshKeys(); return anthropicProvider.available(); };
+export const liveCapable = async () => { await refreshKeys(); return anthropicProvider.available() || (await hasPool("text")); };

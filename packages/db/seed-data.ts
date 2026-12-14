@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   "level.L1.rules": { minStars: 1, challengePass: 3, hintAfter: 2, showMeAfter: 3 },
   "level.L2.rules": { minStars: 1, challengePass: 3, hintAfter: 2, showMeAfter: 3 },
   "level.BL3.rules": { minStars: 2, challengePass: 4, hintAfter: 2, showMeAfter: 3 },
+  "level.CL3.rules": { minStars: 2, challengePass: 4, hintAfter: 2, showMeAfter: 3 },
   "level.L4.rules": { minStars: 2, challengePass: 4, hintAfter: 2, showMeAfter: 3 },
   // Harness limits per run (scope correction item 2).
   "run.max_steps": 24,
@@ -44,28 +45,29 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   "run.max_ms": 90_000,
 };
 
-export async function seedBase(db: DB) {
-  const [{ n }] = await db.select({ n: count() }).from(s.levels);
-  if (n === 0) {
-    for (const [order, code] of LEVEL_ORDER.entries()) {
-      const L = LEVELS[code];
-      const status = L.draft ? "draft" : "published";
-      const [lvl] = await db.insert(s.levels).values({ code, n: L.n, name: L.name, cert: L.cert, order, mode: L.business ? "business" : "both", status }).returning();
-      for (const [i, l] of L.lessons.entries()) {
-        const [lesson] = await db.insert(s.lessons).values({
-          levelId: lvl.id, order: i, title: l.t, mins: l.mins, module: l.mod ?? null, lab: l.lab,
-          labConfig: { pv: l.pv, sim: l.sim }, status, habit: l.habit, outcome: l.outcome, videoBrief: l.brief, missionId: l.mission,
-        }).returning();
-        const [video] = await db.insert(s.videos).values({ source: "placeholder", licence: {} }).returning();
-        const endS = l.mins * 60;
-        const [seg] = await db.insert(s.videoSegments).values({ lessonId: lesson.id, videoId: video.id, startS: 0, endS }).returning();
-        await db.insert(s.questions).values({
-          lessonId: lesson.id, segmentId: seg.id, tsS: Math.round(endS * 0.6), text: l.q[0], options: l.q[1], answer: l.q[2],
-          explanation: `The answer is: ${l.q[1][l.q[2]]}`, status,
-        });
-      }
-    }
+async function insertLevel(db: DB, order: number, code: (typeof LEVEL_ORDER)[number]) {
+  const L = LEVELS[code];
+  const status = L.draft ? "draft" : "published";
+  const [lvl] = await db.insert(s.levels).values({ code, n: L.n, name: L.name, cert: L.cert, order, mode: L.business ? "business" : L.career ? "career" : "both", status }).returning();
+  for (const [i, l] of L.lessons.entries()) {
+    const [lesson] = await db.insert(s.lessons).values({
+      levelId: lvl.id, order: i, title: l.t, mins: l.mins, module: l.mod ?? null, lab: l.lab,
+      labConfig: { pv: l.pv, sim: l.sim, csim: l.csim }, status, habit: l.habit, outcome: l.outcome, videoBrief: l.brief, missionId: l.mission,
+    }).returning();
+    const [video] = await db.insert(s.videos).values({ source: "placeholder", licence: {} }).returning();
+    const endS = l.mins * 60;
+    const [seg] = await db.insert(s.videoSegments).values({ lessonId: lesson.id, videoId: video.id, startS: 0, endS }).returning();
+    await db.insert(s.questions).values({
+      lessonId: lesson.id, segmentId: seg.id, tsS: Math.round(endS * 0.6), text: l.q[0], options: l.q[1], answer: l.q[2],
+      explanation: `The answer is: ${l.q[1][l.q[2]]}`, status,
+    });
   }
+}
+
+export async function seedBase(db: DB) {
+  // Levels: insert any level missing from the database (new levels arrive with new code; admin edits are kept).
+  const have = new Set((await db.select({ code: s.levels.code }).from(s.levels)).map((l) => l.code));
+  for (const [order, code] of LEVEL_ORDER.entries()) if (!have.has(code)) await insertLevel(db, order, code);
 
   const [{ n: nt }] = await db.select({ n: count() }).from(s.agentTemplates);
   if (nt === 0) {
@@ -80,8 +82,8 @@ export async function seedBase(db: DB) {
     })));
   }
 
-  const [{ n: np }] = await db.select({ n: count() }).from(s.prices);
-  if (np === 0) {
+  // Prices: insert any product missing (admin changes to existing prices are kept).
+  {
     await db.insert(s.prices).values([
       { product: "biz", amountKobo: 4_500_000, listKobo: 5_000_000, parts: 1 },
       { product: "biz_inst", amountKobo: 1_500_000, parts: 3 },
@@ -89,7 +91,10 @@ export async function seedBase(db: DB) {
       { product: "L2", amountKobo: 1_000_000 },
       { product: "BL3", amountKobo: 3_500_000 },
       { product: "CL3", amountKobo: 2_000_000 },
-    ]);
+      // Career bundle: Levels 1, 2 and career Level 3.
+      { product: "career", amountKobo: 3_000_000, listKobo: 3_500_000, parts: 1 },
+      { product: "career_inst", amountKobo: 1_000_000, parts: 3 },
+    ]).onConflictDoNothing();
   }
 
   await applyVideoPicks(db);

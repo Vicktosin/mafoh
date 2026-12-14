@@ -36,16 +36,16 @@ export default function MapPage() {
       {s.notNow && (
         <div className="feedback"><Foh mood="reassuring" size={40} /><span>No problem. Your map and opportunities stay free. Come back anytime.</span></div>
       )}
-      <div className="stack" style={{ gap: 6 }}><span className="over coral">Your AI Business Map</span><h1 style={{ fontSize: 32 }}>{bizNameOf(s)}</h1></div>
+      <div className="stack" style={{ gap: 6 }}><span className="over coral">Your AI Business Map</span><h1 style={{ fontSize: 32 }}>{bizNameOf(s)}</h1>{s.answers.about?.trim() && <p className="soft">{s.answers.about.trim()}</p>}</div>
       <div className="card deep stack" style={{ gap: 10, padding: 22 }}>
         <span className="over">From your Check-up, this is your biggest problem</span>
         <p className="disp" style={{ fontSize: 26, lineHeight: 1.15, color: "#fff" }}>{quote}</p>
-        {s.answers.voice && !s.answers.problem && <span className="soft small">From your voice note</span>}
+        
         <div className="stack" style={{ gap: 8, background: "rgba(255,255,255,.08)", borderRadius: 16, padding: 14 }}>
           <span className="chip coral" style={{ alignSelf: "flex-start" }}>What we found</span>
           <span style={{ fontSize: 15, lineHeight: 1.5 }}>
             {matched ? <>This shows up in <strong>{top.k}</strong>, which takes about {top.pct}% of your time.</> : <><strong>{top.k}</strong> takes the biggest share of your time, about {top.pct}%.</>}{" "}
-            {READY[top.ready][0] === "Ready now" ? "AI can take a big part of this off your hands, starting now." : "AI can help here once a few basics are in place."}
+            {READY[top.ready][3]}
           </span>
         </div>
       </div>
@@ -69,7 +69,7 @@ export default function MapPage() {
           <div className="pie-sel">
             <div className="row nowrap" style={{ gap: 10 }}>
               <Spot name={sel.ic} small />
-              <div className="stack" style={{ gap: 2, minWidth: 0 }}><strong>{sel.k}</strong><span className={`chip ${READY[sel.ready][1]}`} style={{ alignSelf: "flex-start" }}>{READY[sel.ready][0]} for AI</span></div>
+              <div className="stack" style={{ gap: 2, minWidth: 0 }}><strong>{sel.k}</strong><span className={`chip ${READY[sel.ready][2]}`} style={{ alignSelf: "flex-start", whiteSpace: "normal", display: "inline-block", lineHeight: 1.35 }}><strong>{READY[sel.ready][0]}.</strong> {READY[sel.ready][1]}</span></div>
             </div>
             <span className="soft small">About {sel.pct}% of your time · {sel.note}</span>
           </div>

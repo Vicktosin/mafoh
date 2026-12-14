@@ -32,7 +32,7 @@ export function PreviewView({ tab }: { tab: string }) {
   const bizName = bizNameOf(s);
   const answers = s.answers;
   const world = useMemo(() => makeWorld({ bizName, answers }), [bizName, answers]);
-  const tabs = [{ id: "day", label: "A day", href: "/preview/day" }, ...JOBS.filter((j) => jobs.includes(j[0])).map(([id, label]) => ({ id, label, href: `/preview/${id}` }))];
+  const tabs = [{ id: "day", label: "A day", href: "/preview/day" }, ...jobs.map((id) => JOBS.find((j) => j[0] === id)).filter((j): j is (typeof JOBS)[number] => !!j).map(([id, label]) => ({ id, label, href: `/preview/${id}` }))];
   const index = tabs.findIndex((t) => t.id === tab);
 
   useEffect(() => { track("preview_tab_viewed", { tab, index }); }, [tab, index]);
@@ -67,6 +67,7 @@ export function PreviewView({ tab }: { tab: string }) {
           bizType={s.answers.type ?? 7}
           lowData={!!prefs.lowdata}
           traffic={() => trafficNotif(world, name, apps, seed++)}
+          aiImages
           next={impact ? undefined : { label: "Done. Watch the results", onClick: () => setImpact(true) }}
         />
         {impact && <button className="btn btn-ghost btn-sm" style={{ alignSelf: "center" }} onClick={() => setImpact(false)}>Watch {name} work again</button>}
@@ -75,7 +76,7 @@ export function PreviewView({ tab }: { tab: string }) {
       <div className="card deep stack" style={{ gap: 10 }}>
         <strong style={{ fontSize: 18 }}>Want {name} for real?</strong>
         <span className="soft">Learn to build it yourself, step by step, and practise with it safely before it ever touches a real customer.</span>
-        <Link className="btn btn-primary" href="/pay" style={{ alignSelf: "flex-start" }}>Learn to build {name}</Link>
+        <Link className="btn btn-primary" href="/levels" style={{ alignSelf: "flex-start" }}>Learn to build {name}</Link>
       </div>
       <PrevNext tabs={tabs} active={tab} onNext={() => track("preview_next_clicked", {})} />
     </div>

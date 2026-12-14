@@ -31,7 +31,7 @@ async function Inner({ params }: { params: Promise<{ code: string }> }) {
         {L.lessons.map((l) => {
           const now = nx?.lesson?.id === l.id;
           return (
-            <Link key={l.id} className="lrow" href={l.open ? `/lesson/${l.id}` : "/pay"}>
+            <Link key={l.id} className="lrow" href={l.open ? `/lesson/${l.id}` : `/pay?level=${L.code}`}>
               <span className={`st ${l.done ? "done" : now ? "now" : ""}`}>{l.done ? <Icon name="check" /> : l.open ? l.i + 1 : <Icon name="lock" />}</span>
               <span className="t">
                 {l.module && <span className="soft small" style={{ display: "block" }}>{l.module}</span>}{l.title}
@@ -46,7 +46,7 @@ async function Inner({ params }: { params: Promise<{ code: string }> }) {
           <span className="t">Level {L.n} challenge<span className="soft small" style={{ display: "block" }}>{allDone ? "Pass with 4 of 5 to earn your certificate" : "Opens when you finish all lessons"}</span></span>
         </Link>
       </div>
-      {!s.paid && <Link className="btn btn-primary" href="/pay" style={{ alignSelf: "flex-start" }}>Unlock the Business plan</Link>}
+      {L.lessons.some((x) => !x.open) && <Link className="btn btn-primary" href={`/pay?level=${L.code}`} style={{ alignSelf: "flex-start" }}>Unlock Level {L.n}</Link>}
       {L.passed && L.verifyCode && <Link className="btn btn-secondary" href={`/cert/${L.code}`} style={{ alignSelf: "flex-start" }}>See my certificate</Link>}
     </Shell>
   );

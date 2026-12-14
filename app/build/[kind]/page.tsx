@@ -23,7 +23,7 @@ async function BuildInner({ params }: { params: Promise<{ kind: string }> }) {
         <Icon name="lock" size={30} />
         <h1 style={{ fontSize: 28 }}>The agent builder is in the Business plan</h1>
         <p className="soft">You saw the preview. Unlock the plan to build your agents and put them to work on your business.</p>
-        <Link className="btn btn-primary btn-block" href={s ? "/pay" : "/login"}>{s ? "See the Business plan" : "Log in"}</Link>
+        <Link className="btn btn-primary btn-block" href={s ? "/levels" : "/login"}>{s ? "See the levels and prices" : "Log in"}</Link>
         <div className="spacer" />
       </div>
     );

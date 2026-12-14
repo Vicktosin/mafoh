@@ -51,7 +51,7 @@ export interface CallInput {
 
 export function priceOf(settings: AiSettings, ref: string, inTok: number, outTok: number) {
   const { provider } = parseModel(ref);
-  if (provider === "practice") return 0;
+  if (provider === "practice" || provider === "pool") return 0;
   const p = settings.prices[ref];
   return p ? Math.ceil((inTok * p.in + outTok * p.out) / 1_000_000) : null;
 }
@@ -72,7 +72,7 @@ export async function callAi(deps: GatewayDeps, input: CallInput): Promise<CallR
     const { provider: pid, model } = parseModel(ref);
     const provider = deps.providers[pid];
     if (!provider || !provider.available()) { lastErr = new Error(`provider ${pid} unavailable`); continue; }
-    if (pid !== "practice" && !settings.prices[ref]) { lastErr = new AiCapError("no_price", `No price is set for ${ref}.`); continue; }
+    if (pid !== "practice" && pid !== "pool" && !settings.prices[ref]) { lastErr = new AiCapError("no_price", `No price is set for ${ref}.`); continue; }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), settings.timeoutMs);
     const t0 = Date.now();

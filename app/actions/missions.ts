@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb, schema } from "@mafoh/db/client";
 import { getSession } from "@mafoh/identity/session";
-import { hasBusinessPlan } from "@mafoh/billing/server";
+import { levelAccess } from "@mafoh/billing/server";
 import { getBusiness } from "@mafoh/business/server";
 import { latestAnswers } from "@mafoh/funnel/server";
 import { getOrCreateTwin } from "@mafoh/simulation/store";
@@ -25,7 +25,7 @@ async function lessonOpen(userId: string, missionId: string) {
   const db = await getDb();
   const [l] = await db.select({ id: schema.lessons.id }).from(schema.lessons).where(and(eq(schema.lessons.missionId, missionId), eq(schema.lessons.status, "published")));
   if (!l) return false;
-  const v = await lessonFor(userId, l.id, await hasBusinessPlan(userId));
+  const v = await lessonFor(userId, l.id, await levelAccess(userId));
   return !!v && !v.locked;
 }
 

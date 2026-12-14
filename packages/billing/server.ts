@@ -18,7 +18,7 @@ import { markReferralPaid, unusedReferral } from "@mafoh/engagement/server";
 import { currencyForPhone, localCurrencyForPhone } from "@mafoh/shared/countries";
 import type { Currency } from "@mafoh/shared/format";
 
-export type Product = "biz" | "biz_inst" | "L1" | "L2" | "BL3";
+export type Product = "biz" | "biz_inst" | "career" | "career_inst" | "L1" | "L2" | "BL3" | "CL3";
 /** Test payments only without a Paystack key AND outside production, unless staging opts in with ALLOW_TEST_PAYMENTS=1. */
 export const testMode = () => !process.env.PAYSTACK_SECRET_KEY && (process.env.NODE_ENV !== "production" || process.env.ALLOW_TEST_PAYMENTS === "1");
 /** Payments are possible at all: a live key, or test mode allowed. */
@@ -74,8 +74,9 @@ export async function initPayment(userId: string, email: string | null, product:
   if (!price) throw new Error("Unknown product");
   const cost = priceIn(price, currency);
   if (!cost) throw new Error("Not sold in this currency");
-  const done = product === "biz_inst" ? (await paidParts(userId, product)).length : 0;
-  if (product === "biz_inst" && done >= price.parts) throw new Error("All instalments are paid");
+  const split = product === "biz_inst" || product === "career_inst";
+  const done = split ? (await paidParts(userId, product)).length : 0;
+  if (split && done >= price.parts) throw new Error("All instalments are paid");
   const reference = `MFH-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`.toUpperCase();
   const db = await getDb();
   const amountKobo = cost.amount - (await referralDiscountKobo(userId, cost.amount, currency));
@@ -99,8 +100,8 @@ async function grant(reference: string, raw: unknown) {
   if (p.status !== "success") {
     await db.update(schema.payments).set({ status: "success", raw: raw as object, verifiedAt: new Date() }).where(eq(schema.payments.id, p.id));
   }
-  // Business plan (full, or any paid instalment) unlocks the business entitlement. Unique source_payment makes this idempotent.
-  const product = p.product === "biz_inst" ? "biz" : p.product;
+  // A bundle (paid in full, or any paid instalment) unlocks its entitlement. Unique source_payment makes this idempotent.
+  const product = p.product === "biz_inst" ? "biz" : p.product === "career_inst" ? "career" : p.product;
   await db.insert(schema.entitlements).values({ userId: p.userId, product, sourcePayment: p.reference }).onConflictDoNothing();
   await markReferralPaid(p.userId);
   return { ok: true as const, product: p.product, amountKobo: p.amountKobo, currency: p.currency, userId: p.userId };
@@ -157,6 +158,27 @@ export async function entitlementsOf(userId: string) {
   return db.select().from(schema.entitlements).where(eq(schema.entitlements.userId, userId));
 }
 
+/** The agent builder and business tools: the full plan, or Level 3 (Apply it: your business) on its own. */
 export async function hasBusinessPlan(userId: string) {
-  return (await entitlementsOf(userId)).some((e) => e.product === "biz" && (!e.endsAt || e.endsAt > new Date()));
+  return (await entitlementsOf(userId)).some((e) => (e.product === "biz" || e.product === "BL3") && (!e.endsAt || e.endsAt > new Date()));
 }
+
+/**
+ * Level products a learner can buy one at a time. The "biz" plan (or its instalments) unlocks all of them; the "career"
+ * plan unlocks Levels 1, 2 and career Level 3 (CL3).
+ */
+export const LEVEL_PRODUCTS = ["L1", "L2", "BL3", "CL3"] as const;
+export const CAREER_LEVELS: LevelProduct[] = ["L1", "L2", "CL3"];
+export type LevelProduct = (typeof LEVEL_PRODUCTS)[number];
+/** Which levels a learner may open: true for every level, or the list of levels they bought. */
+export type LevelAccess = true | LevelProduct[];
+
+export async function levelAccess(userId: string): Promise<LevelAccess> {
+  const now = new Date();
+  const live = (await entitlementsOf(userId)).filter((e) => !e.endsAt || e.endsAt > now).map((e) => e.product);
+  if (live.includes("biz")) return true;
+  return LEVEL_PRODUCTS.filter((p) => live.includes(p) || (live.includes("career") && CAREER_LEVELS.includes(p)));
+}
+
+/** True when the access covers a level. */
+export const canOpenLevel = (access: LevelAccess, code: string) => access === true || (access as string[]).includes(code);

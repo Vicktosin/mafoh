@@ -5,7 +5,11 @@ import { getDb, schema } from "@mafoh/db/client";
 import { playableSegments } from "./playable";
 import { FREE_LESSONS, PASS_MARK, challengeLessonIndexes, type LevelCode } from "./content";
 
-export async function roadmap(userId: string, paid: boolean) {
+/** Levels the learner has paid for: true for all, or a list of level codes (see billing levelAccess). */
+export type Access = true | readonly string[];
+const can = (a: Access, code: string) => a === true || a.includes(code);
+
+export async function roadmap(userId: string, access: Access) {
   const db = await getDb();
   const lv = await db.select().from(schema.levels).orderBy(asc(schema.levels.order));
   const ls = await db.select().from(schema.lessons).where(eq(schema.lessons.status, "published")).orderBy(asc(schema.lessons.order));
@@ -17,20 +21,20 @@ export async function roadmap(userId: string, paid: boolean) {
     const lessons = comingSoon ? [] : ls.filter((x) => x.levelId === l.id).map((x, i) => ({
       id: x.id, i, title: x.title, mins: x.mins, module: x.module, lab: x.lab, labConfig: x.labConfig,
       habit: x.habit, outcome: x.outcome, missionId: x.missionId,
-      done: doneSet.has(x.id), open: paid || (l.code === "L1" && i < FREE_LESSONS),
+      done: doneSet.has(x.id), open: can(access, l.code) || (l.code === "L1" && i < FREE_LESSONS),
     }));
     const cert = certs.find((c) => c.levelCode === l.code);
     return { code: l.code as LevelCode, n: l.n, name: l.name, cert: l.cert, lessons, comingSoon, passed: !!cert, verifyCode: cert?.verifyCode ?? null };
   });
 }
 
-export async function lessonFor(userId: string, lessonId: string, paid: boolean) {
+export async function lessonFor(userId: string, lessonId: string, access: Access) {
   const db = await getDb();
   const [l] = await db.select().from(schema.lessons).where(eq(schema.lessons.id, lessonId));
   if (!l || l.status !== "published") return null;
   const [lvl] = await db.select().from(schema.levels).where(eq(schema.levels.id, l.levelId));
   if (!lvl || lvl.status !== "published") return null;
-  const open = paid || (lvl.code === "L1" && l.order < FREE_LESSONS);
+  const open = can(access, lvl.code) || (lvl.code === "L1" && l.order < FREE_LESSONS);
   if (!open) return { locked: true as const, level: lvl.code };
   const segs = await db.select().from(schema.videoSegments).where(eq(schema.videoSegments.lessonId, l.id));
   const qs = await db.select({ id: schema.questions.id, text: schema.questions.text, options: schema.questions.options, tsS: schema.questions.tsS, segmentId: schema.questions.segmentId })
@@ -114,10 +118,10 @@ async function retryWaitLeft(userId: string, code: LevelCode) {
 }
 
 /** Challenge questions (answers hidden). Opens when every lesson in the level is done (spec 6.2). */
-export async function challengeFor(userId: string, code: LevelCode, paid: boolean) {
+export async function challengeFor(userId: string, code: LevelCode, access: Access) {
   const L = await levelLessons(code);
   if (!L) return { error: "Unknown level." };
-  if (!paid && code !== "L1") return { error: "locked" as const };
+  if (!can(access, code) && code !== "L1") return { error: "locked" as const };
   const db = await getDb();
   const done = await db.select().from(schema.progress).where(and(eq(schema.progress.userId, userId), isNotNull(schema.progress.doneAt)));
   const doneSet = new Set(done.map((d) => d.lessonId));
@@ -130,8 +134,8 @@ export async function challengeFor(userId: string, code: LevelCode, paid: boolea
   return { level: { code, n: L.lvl.n, name: L.lvl.name }, questions: chosen.map((q, j) => ({ id: q.id, text: q.text, options: q.options.map((o, k) => ({ k, o })).sort((a, b) => ((a.k + j + 1) % q.options.length) - ((b.k + j + 1) % q.options.length)) })) };
 }
 
-export async function submitChallenge(userId: string, code: LevelCode, answers: { id: string; a: number }[], paid: boolean) {
-  const open = await challengeFor(userId, code, paid);
+export async function submitChallenge(userId: string, code: LevelCode, answers: { id: string; a: number }[], access: Access) {
+  const open = await challengeFor(userId, code, access);
   if ("error" in open) return open;
   const db = await getDb();
   const ids = open.questions.map((q) => q.id);

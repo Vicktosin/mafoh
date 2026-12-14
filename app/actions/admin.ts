@@ -6,6 +6,7 @@ import { getDb, schema } from "@mafoh/db/client";
 import { AdminError, adminPending, mark2fa, requireAdmin, type AdminRole } from "@mafoh/admin/auth";
 import { decrypt, encrypt, newTotpSecret, otpauthUrl, verifyTotp } from "@mafoh/admin/crypto";
 import * as api from "@mafoh/admin/api";
+import * as pool from "@mafoh/admin/pool";
 
 type R = { ok: true; data?: unknown } | { error: string };
 
@@ -72,3 +73,9 @@ export async function setApiKeyAction(key: string, value: string) { return run([
 /* ---------- learners ---------- */
 export async function grantAccessAction(userId: string, reason: string) { return run(["support_admin"], (a) => api.grantAccess(a, userId, reason), "/admin/learners"); }
 export async function setRoleAction(userId: string, role: string) { return run([], (a) => api.setRole(a, userId, role), "/admin/learners"); }
+
+/* ---------- AI key pool (super admin) ---------- */
+export async function addPoolKeyAction(input: unknown) { return run([], (a) => pool.addPoolKey(a, input), "/admin/ai-keys"); }
+export async function updatePoolKeyAction(id: string, input: unknown) { return run([], (a) => pool.updatePoolKey(a, id, input), "/admin/ai-keys"); }
+export async function deletePoolKeyAction(id: string) { return run([], (a) => pool.deletePoolKey(a, id), "/admin/ai-keys"); }
+export async function testPoolKeyAction(id: string) { return run([], (a) => pool.testPoolKey(a, id), "/admin/ai-keys"); }

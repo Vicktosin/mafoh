@@ -1,6 +1,7 @@
 /** Funnel content (spec 5.1). Words match the prototype exactly. Admin-editable later. */
 
-export const QUESTION_VERSION = 1;
+/** 2: the Check-up became two open pages (type or voice note); the structured answers are inferred from the words. */
+export const QUESTION_VERSION = 2;
 
 export type GoalId = "grow" | "struggling" | "replying" | "understand" | "easier" | "automate" | "worried" | "other";
 export const GOALS: { id: GoalId; group: "biz" | "work"; label: string; path: "Business" | "Foundations" | "Career" }[] = [
@@ -25,7 +26,7 @@ export const REASSURE: Record<GoalId, [string, string]> = {
   other: ["Mafoh. Tell us more as you go.", "We'll shape your roadmap around what you told us."],
 };
 
-export type CheckupQuestionId = "type" | "size" | "channels" | "volume" | "time" | "prices" | "posts" | "ai" | "problem";
+export type CheckupQuestionId = "type" | "about" | "ideal" | "size" | "channels" | "volume" | "time" | "prices" | "posts" | "ai" | "problem";
 export interface CheckupQuestion {
   id: CheckupQuestionId;
   q: string;
@@ -38,6 +39,8 @@ export interface CheckupQuestion {
 
 export const CHECKUP_QUESTIONS: CheckupQuestion[] = [
   { id: "type", q: "What kind of business do you run?", type: "one", opts: ["Pharmacy", "Fashion and clothing", "Food and catering", "Beauty and salon", "Shop or supermarket", "Logistics and delivery", "School or training", "Something else"] },
+  { id: "about", q: "Describe your business in one sentence.", sub: "Type it, or record a voice note.", type: "text", opts: [], ph: "We sell affordable medicines and health products in Yaba, Lagos, and deliver nearby" },
+  { id: "ideal", q: "Describe your ideal customers or users.", sub: "Who buys from you most, or who you want more of. Type it, or record a voice note.", type: "text", opts: [], ph: "Mothers and older people near the shop who want medicines delivered fast" },
   { id: "size", q: "How many people work in it, including you?", type: "one", opts: ["Just me", "2 to 5", "6 to 20", "21 to 50", "More than 50"] },
   { id: "channels", q: "Where do customers reach you?", sub: "Pick all that apply.", type: "many", opts: ["WhatsApp", "Instagram", "Phone calls", "Walk-in", "Website", "Facebook", "TikTok", "Online marketplaces like Jumia or Jiji", "Referrals and word of mouth"] },
   { id: "volume", q: "Roughly how many customer messages do you get on a busy day?", type: "one", opts: ["Under 10", "10 to 30", "30 to 100", "More than 100"] },
@@ -62,6 +65,9 @@ export interface CheckupAnswers {
   posts?: number;
   ai?: number;
   problem?: string;
+  /** One sentence about the business, and its ideal customers (typed, or turned from a voice note into text). */
+  about?: string;
+  ideal?: string;
   typeOther?: string;
   timeOther?: string;
   voice?: boolean;
