@@ -34,13 +34,15 @@ export function VoiceNote({ onText, label = "Record a voice note" }: { onText: (
   const rec = useRef<SpeechRec | null>(null);
   const media = useRef<MediaRecorder | null>(null);
   const finalText = useRef("");
+  const heard = useRef(""); // everything heard so far, including words the phone has not marked final yet
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const cancelled = useRef(false);
 
   const stopTimer = () => { if (timer.current) clearInterval(timer.current); timer.current = null; };
   const startTimer = (onMax: () => void) => {
     setSecs(0);
-    timer.current = setInterval(() => setSecs((s) => { if (s + 1 >= MAX_SECONDS) onMax(); return s + 1; }), 1000);
+    let n = 0;
+    timer.current = setInterval(() => { n += 1; setSecs(n); if (n >= MAX_SECONDS) onMax(); }, 1000);
   };
 
   // Stop everything if the owner leaves the question mid-recording. Nothing is kept.
@@ -59,30 +61,44 @@ export function VoiceNote({ onText, label = "Record a voice note" }: { onText: (
     else setMsg(note ?? "We didn't catch any words. Try again a bit closer to the phone, or type instead.");
   };
 
+  // Finish now with what was heard. Some phones (Android Chrome) never report the end after stop(), so the
+  // button must not wait for them: it ends on its own, then shuts the phone's listener down in the background.
+  const finish = (r: SpeechRec, note?: string) => {
+    if (rec.current !== r) return;
+    rec.current = null;
+    try { r.stop(); } catch { /* already stopped */ }
+    setTimeout(() => { try { r.abort(); } catch { /* already stopped */ } }, 1500);
+    if (!cancelled.current) done(note ? "" : heard.current, note);
+  };
+
   const startBrowser = (SR: new () => SpeechRec) => {
     const r = new SR();
     r.lang = navigator.language?.startsWith("en") ? navigator.language : "en-NG";
     r.continuous = true;
     r.interimResults = true;
     finalText.current = "";
+    heard.current = "";
     r.onresult = (e) => {
+      if (rec.current !== r) return;
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
         if (res.isFinal) finalText.current += `${res[0].transcript} `;
         else interim += res[0].transcript;
       }
-      setLive(`${finalText.current}${interim}`.trim());
+      heard.current = `${finalText.current}${interim}`.trim();
+      setLive(heard.current);
     };
     r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") { r.abort(); rec.current = null; stopTimer(); setState("idle"); setMsg("Mafoh needs your microphone for voice notes. Allow it in your browser settings, or type instead."); }
-      else if (e.error === "network") { r.abort(); rec.current = null; stopTimer(); setState("idle"); setMsg("Voice notes need an internet connection. Check it and try again, or type instead."); }
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") finish(r, "Mafoh needs your microphone for voice notes. Allow it in your browser settings, or type instead.");
+      else if (e.error === "network") finish(r, "Voice notes need an internet connection. Check it and try again, or type instead.");
+      else if (e.error !== "no-speech") finish(r);
     };
-    r.onend = () => { if (rec.current === r) { rec.current = null; if (!cancelled.current) done(finalText.current); } };
+    r.onend = () => finish(r);
     rec.current = r;
     r.start();
     setState("listening");
-    startTimer(() => r.stop());
+    startTimer(() => finish(r));
   };
 
   const startRecorder = async () => {
@@ -126,7 +142,7 @@ export function VoiceNote({ onText, label = "Record a voice note" }: { onText: (
     startRecorder();
   };
   const stop = () => {
-    if (rec.current) rec.current.stop();
+    if (rec.current) finish(rec.current);
     else if (media.current && media.current.state !== "inactive") media.current.stop();
   };
 
