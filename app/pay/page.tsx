@@ -39,7 +39,7 @@ export default function Pay() {
   if (!info || !level) return <div className="ob"><div className="skel" style={{ height: 420, marginTop: 60 }} /></div>;
   if (info.paid) return (
     <div className="ob"><div className="row between"><Logo /></div><div className="spacer" />
-      <h1 style={{ fontSize: 28 }}>You already have the Business plan</h1><p className="soft">Everything is unlocked. Enjoy.</p>
+      <h1 style={{ fontSize: 28 }}>{isCareer ? "You already have every level" : "You already have the Business plan"}</h1><p className="soft">Everything is unlocked. Enjoy.</p>
       <Link className="btn btn-primary btn-block" href="/home">Go home</Link><div className="spacer" /></div>
   );
   const bundle = level === "all" || level === "career";

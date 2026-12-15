@@ -16,7 +16,7 @@ describe("database", () => {
     expect(lv.map((l) => l.code).sort()).toEqual(["BL3", "CL3", "L1", "L2", "L4"]);
     expect(lv.find((l) => l.code === "L4")?.status).toBe("draft");
     const ls = await db.select().from(schema.lessons);
-    expect(ls).toHaveLength(41); // 12 + 12 + 9 + 8 (Level 4 is a draft)
+    expect(ls).toHaveLength(50); // 12 + 12 + 9 (business Level 3) + 9 (career Level 3) + 8 (Level 4 is a draft)
     const ms = await db.select().from(schema.missions);
     expect(ms.filter((m) => m.levelCode === "L1" || m.levelCode === "L2")).toHaveLength(24);
     expect(ls.filter((l) => l.lab === "mission" && /^L[12]-/.test(l.missionId ?? "")).length).toBe(24);
@@ -24,7 +24,7 @@ describe("database", () => {
     const qs = await db.select().from(schema.questions);
     expect(qs.every((q) => q.tsS > 0 && q.segmentId)).toBe(true);
     const at = await db.select().from(schema.agentTemplates);
-    expect(at).toHaveLength(12);
+    expect(at).toHaveLength(13); // 13 agents since paid ads got their own agent
     const pr = await db.select().from(schema.prices);
     expect(pr.find((p) => p.product === "biz")?.amountKobo).toBe(4_500_000);
   }, 60_000);

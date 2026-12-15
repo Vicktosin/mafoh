@@ -4,7 +4,8 @@
  */
 import { COMMON_TASKS, ROLES, WORK_TOOLS, type CareerAnswers } from "./content";
 
-export interface CareerTexts { about: string; problem: string }
+/** What they wrote: their job and problems, and (from the longer Check-up) their industry, company and typical workday. */
+export interface CareerTexts { about: string; problem: string; workday?: string; companyDo?: string; industry?: number; industryOther?: string }
 
 const ROLE_RULES: [RegExp, number][] = [
   [/looking for (a )?(job|work)|job ?seek|unemploy|graduate|nysc|corper|between jobs|apply(ing)? for jobs|job hunt|cv/, 6],
@@ -40,7 +41,8 @@ const TASK_WORDS: Record<string, RegExp[]> = {
 };
 
 export function inferCareer(x: CareerTexts, ai?: number): CareerAnswers {
-  const about = x.about.toLowerCase(), all = `${x.about} ${x.problem}`.toLowerCase(), prob = x.problem.toLowerCase();
+  const about = x.about.toLowerCase(), prob = x.problem.toLowerCase();
+  const all = `${x.about} ${x.workday ?? ""} ${x.companyDo ?? ""} ${x.problem}`.toLowerCase();
   const role = ROLE_RULES.find(([re]) => re.test(about))?.[1] ?? ROLE_RULES.find(([re]) => re.test(all))?.[1] ?? ROLES.length - 1;
   const roleId = ROLES[role].id;
   const words = TASK_WORDS[roleId] ?? [];
@@ -55,6 +57,10 @@ export function inferCareer(x: CareerTexts, ai?: number): CareerAnswers {
     : /better|quality|noticed|impress|grow/.test(all) ? 1 : 0;
   return {
     role, about: x.about.trim().slice(0, 1200), problem: x.problem.trim().slice(0, 1200),
+    ...(x.workday?.trim() ? { workday: x.workday.trim().slice(0, 1200) } : {}),
+    ...(x.companyDo?.trim() ? { companyDo: x.companyDo.trim().slice(0, 600) } : {}),
+    ...(x.industry != null ? { industry: x.industry } : {}),
+    ...(x.industryOther?.trim() ? { industryOther: x.industryOther.trim().slice(0, 80) } : {}),
     tasks: (tasks.length ? tasks : [0]).slice(0, 4), common: (common.length ? common : [0]).slice(0, 3),
     tools: tools.length ? tools : [0], hours, ai: ai ?? 0, want,
   };

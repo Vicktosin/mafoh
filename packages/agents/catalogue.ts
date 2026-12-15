@@ -3,14 +3,16 @@
  * Seeded into the database as agent templates; this file is the default content.
  */
 
-export type AgentKind = "wa" | "sb" | "cs" | "ops" | "fin" | "book" | "staff" | "follow" | "comply" | "advisor" | "web" | "create";
-export const AGENT_ORDER: AgentKind[] = ["wa", "sb", "cs", "ops", "fin", "book", "staff", "follow", "comply", "advisor", "web", "create"];
+export type AgentKind = "wa" | "sb" | "cs" | "ads" | "ops" | "fin" | "book" | "staff" | "follow" | "comply" | "advisor" | "web" | "create";
+export const AGENT_ORDER: AgentKind[] = ["wa", "sb", "cs", "ads", "ops", "fin", "book", "staff", "follow", "comply", "advisor", "web", "create"];
 
-export type JobId = "customers" | "sales" | "marketing" | "operations" | "money" | "bookings" | "staff" | "followups" | "admin" | "insights" | "website" | "content";
+/** "marketing" is the social media job (the id stays so saved picks keep working); paid advertising is "ads". */
+export type JobId = "customers" | "sales" | "marketing" | "ads" | "operations" | "money" | "bookings" | "staff" | "followups" | "admin" | "insights" | "website" | "content";
 export const JOBS: [JobId, string, string][] = [
   ["customers", "Customers", "Answers WhatsApp messages day and night"],
   ["sales", "Sales", "Quotes prices and closes orders"],
-  ["marketing", "Marketing", "Makes and posts content"],
+  ["marketing", "Social media", "Plans posts, posts them and answers comments"],
+  ["ads", "Ads", "Runs Facebook, Instagram and Google ads inside your budget"],
   ["operations", "Operations", "Watches stock and does the admin"],
   ["money", "Money", "Records sales, sends invoices and reminders"],
   ["bookings", "Bookings", "Books customers and sends reminders"],
@@ -22,7 +24,7 @@ export const JOBS: [JobId, string, string][] = [
   ["content", "Content", "Makes images, videos and e-books"],
 ];
 export const JOB_KIND: Record<JobId, AgentKind> = {
-  customers: "wa", sales: "sb", marketing: "cs", operations: "ops", money: "fin", bookings: "book",
+  customers: "wa", sales: "sb", marketing: "cs", ads: "ads", operations: "ops", money: "fin", bookings: "book",
   staff: "staff", followups: "follow", admin: "comply", insights: "advisor", website: "web", content: "create",
 };
 
@@ -81,6 +83,12 @@ export const TOOLS: Record<string, { label: string; desc: string; risk?: "approv
   make_video: { label: "Make video", desc: "Creates short videos in Studio" },
   make_document: { label: "Make PDF and EPUB", desc: "Turns your lists into a PDF and an e-book" },
   post_social: { label: "Post to social", desc: "Publishes to your social media page" },
+  ad_audience: { label: "Choose audience", desc: "Picks who sees your ads: area, age and interests" },
+  create_ad: { label: "Create ad", desc: "Writes the ad and picks the picture or video" },
+  set_budget: { label: "Set budget", desc: "Keeps spending inside the daily budget you set" },
+  launch_ads: { label: "Launch ads", desc: "Puts ads live on Facebook, Instagram and Google", risk: "approval" },
+  setup_tracking: { label: "Set up tracking", desc: "Connects Google Analytics and the Meta Pixel, so you see what each naira brought" },
+  read_ad_results: { label: "Read ad results", desc: "Reads spend, clicks, messages and cost per message" },
 };
 export const toolName = (id: string) => TOOLS[id]?.label ?? id;
 
@@ -138,13 +146,40 @@ export const AGENTS: Record<AgentKind, AgentTemplate> = {
     tasks: [{ label: "Send a quote to a bulk buyer" }, { label: "Follow up a customer who asked but did not buy" }, { label: "Close a sale on a call" }],
   },
   cs: {
-    kind: "cs", title: "Marketing agent", short: "Marketing", job: "marketing", ic: "Marketing", defaultName: "Amaka",
-    goal: "Plan, write and post content for my business page every week, in my voice",
+    kind: "cs", title: "Social media agent", short: "Social media", job: "marketing", ic: "Social", defaultName: "Amaka",
+    goal: "Plan, write and post on my social media pages every week, in my voice, and answer comments",
     tools: ["read_products", "brand_voice", "create_post", "schedule_post", "read_insights", "reply_comments"],
     triggers: ["Three times a week", "Every day at 7 pm", "When I ask"],
-    card: "Plans, designs and posts content on your page",
-    example: "WHO YOU ARE\nYou are the marketing assistant for {biz}.\n\nHOW TO TALK\nOur voice is warm, proud and local. Short captions. Use one clear call to action.\n\nWHAT TO DO\nPost 3 times a week: one product spotlight, one offer, one behind-the-scenes. Use our real products and prices. Read last week's insights and do more of what worked. Reply to comments within the hour.\n\nNEVER DO\nNever post a price that is not on our list. Never make health or money promises. Never argue in the comments.",
+    card: "Plans, designs and posts on your social media, and answers comments",
+    example: "WHO YOU ARE\nYou are the social media assistant for {biz}.\n\nHOW TO TALK\nOur voice is warm, proud and local. Short captions. Use one clear call to action.\n\nWHAT TO DO\nPost 3 times a week: one product spotlight, one offer, one behind-the-scenes. Use our real products and prices. Read last week's insights and do more of what worked. Reply to comments within the hour.\n\nNEVER DO\nNever post a price that is not on our list. Never make health or money promises. Never argue in the comments.",
     tasks: [{ label: "A weekend offer" }, { label: "New stock arrived" }, { label: "A thank-you post" }],
+  },
+  ads: {
+    kind: "ads", title: "Ads agent", short: "Ads", job: "ads", ic: "Marketing", defaultName: "Femi",
+    goal: "Set up and run paid ads on Facebook, Instagram and Google inside my budget, track what each naira brings, and stop ads that are not working",
+    tools: ["read_products", "ad_audience", "create_ad", "set_budget", "launch_ads", "setup_tracking", "read_ad_results"],
+    triggers: ["Every morning at 8 am", "When I set a new budget", "When I ask"],
+    card: "Sets up Facebook, Instagram and Google ads, and tracks every naira",
+    example: "WHO YOU ARE\nYou are the paid ads assistant for {biz}.\n\nWHAT TO DO\nRun ads that bring WhatsApp messages from people in our delivery area. Spend no more than ₦5,000 a day. Use our real products and prices. Every morning, check the results: pause any ad that costs more than ₦500 per message and move the money to the best one. Set up Google Analytics and the Meta Pixel so we can see which ad brought each sale.\n\nNEVER DO\nNever raise the budget or launch a new ad without my approval. Never promise what we do not sell. Never target children.",
+    tasks: [
+      { label: "Set up a Facebook and Instagram ad for my best seller", need: ["read_products", "ad_audience", "create_ad", "set_budget"], out: "Ad ready: {top}, for people aged 18 to 45 within 15 km, ₦5,000 a day. Waiting for you to approve the launch." },
+      { label: "Set up Google Analytics and the Meta Pixel", need: ["setup_tracking"], out: "Tracking is on: Google Analytics on your website and the Meta Pixel on your Order button. Every sale now shows which ad brought it." },
+      { label: "Which ad is working best?", need: ["read_ad_results"], out: "The offer ad brings a message for ₦210. The brand ad costs ₦780 per message. Move its money to the offer ad." },
+    ],
+    events: [
+      ev("Mon 8 am", "Set up a Facebook and Instagram ad for {top}", ["read_products", "ad_audience", "create_ad"], { ads: 1 }),
+      ev("Mon 10 am", "Launched it after your OK, at ₦5,000 a day", ["launch_ads", "set_budget"], { msg: 6 }),
+      ev("Tue 9 am", "Connected Google Analytics and the Meta Pixel", ["setup_tracking"], { msg: 0 }),
+      ev("Wed 8 am", "Paused the ad costing ₦780 a message and moved its money", ["read_ad_results"], { msg: 9 }),
+      ev("Thu 11 am", "Started a Google search ad for people searching \"{top} near me\"", ["create_ad", "launch_ads"], { ads: 1, msg: 7 }),
+      ev("Sat 8 am", "Sent your weekly ads report: spend, messages and sales", ["read_ad_results"], { msg: 8 }),
+    ],
+    metrics: [
+      { key: "msg", label: "Messages from ads", fmt: "n", sub: "Simulated, this week" },
+      { key: "ads", label: "Ads running", fmt: "n", sub: "Facebook, Instagram and Google" },
+      { key: "cpr", label: "Cost per message", fmt: "fixed", fixed: "₦310", sub: "Down from ₦780 after the switch" },
+    ],
+    tip: "Give it Read ad results so it can stop ads that waste money, and Set up tracking so you see which ad brought each sale.",
   },
   ops: {
     kind: "ops", title: "Operations agent", short: "Operations", job: "operations", ic: "Stock", defaultName: "Kola",

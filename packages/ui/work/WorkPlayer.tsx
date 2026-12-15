@@ -11,7 +11,7 @@ import { APP_LABEL, type Hl, type WorkEvent, type WorkScene } from "@mafoh/caree
 
 interface Mail { from: string; subject: string; body: string; tag?: { text: string; c: string } }
 interface View {
-  mails: Mail[]; open: number | null; draft: { to?: string; text: string; sent: boolean } | null;
+  mails: Mail[]; open: number | null; seen: number[]; draft: { to?: string; text: string; subject?: string; sent: boolean } | null;
   doc: { k: "h" | "p" | "li"; text: string; hl?: Hl }[];
   cols: string[]; rows: { v: string; hl?: Hl }[][]; chart: { title: string; bars: [string, number][] } | null;
   msgs: { who: string; text: string; me?: boolean }[];
@@ -25,15 +25,15 @@ interface View {
   last: WorkEvent | null;
 }
 
-const empty = (): View => ({ mails: [], open: null, draft: null, doc: [], cols: [], rows: [], chart: null, msgs: [], slots: [], query: "", hits: [], slides: [], list: [], log: [], notif: null, last: null });
+const empty = (): View => ({ mails: [], open: null, seen: [], draft: null, doc: [], cols: [], rows: [], chart: null, msgs: [], slots: [], query: "", hits: [], slides: [], list: [], log: [], notif: null, last: null });
 
 function apply(v: View, e: WorkEvent): View {
   const n = { ...v, last: e, notif: e.t === "notif" ? { app: e.app, text: e.text } : null };
   switch (e.t) {
     case "mail": n.mails = [...v.mails, { from: e.from, subject: e.subject, body: e.body }]; break;
     case "label": n.mails = v.mails.map((m, i) => (i === e.i ? { ...m, tag: { text: e.tag, c: e.c } } : m)); break;
-    case "open": n.open = e.i; break;
-    case "draft": n.draft = { to: e.to, text: e.text, sent: false }; break;
+    case "open": n.open = e.i; n.seen = [...v.seen, e.i]; break;
+    case "draft": n.draft = { to: e.to, text: e.text, subject: e.subject, sent: false }; break;
     case "sent": n.draft = v.draft ? { ...v.draft, sent: true } : null; n.log = [...v.log, { t: "ok", text: e.text }]; break;
     case "h": case "p": n.doc = [...v.doc, { k: e.t, text: e.text }]; break;
     case "li": n.doc = [...v.doc, { k: "li", text: e.text, hl: e.hl }]; break;
@@ -96,34 +96,94 @@ const AppIcon = ({ app }: { app: WorkApp }) => (
 );
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
-function Screen({ app, v, typing, typeMs }: { app: WorkApp; v: View; typing: boolean; typeMs: number }) {
-  const live = (e: WorkEvent | null, text: string) => typing && textOf(e) === text;
-  if (app === "mail") {
-    const m = v.open != null ? v.mails[v.open] : null;
-    return (
-      <div className={`wk-mail${m || v.draft ? " has-open" : ""}`}>
-        <ul className="wk-inbox" aria-label="Inbox">
-          {v.mails.length === 0 && <li className="wk-empty">No new email</li>}
-          {v.mails.map((x, i) => (
-            <li key={i} className={i === v.open ? "on" : ""}>
-              <span className="wk-from">{x.from}</span>
-              {x.tag && <span className={`wk-tag ${x.tag.c}`}>{x.tag.text}</span>}
-              <span className="wk-subj">{x.subject}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="wk-read">
-          {m && <><strong className="wk-rsubj">{m.subject}</strong><span className="wk-rfrom">From {m.from}</span><p>{m.body}</p></>}
-          {v.draft && (
-            <div className={`wk-draft${v.draft.sent ? " sent" : ""}`}>
-              <span className="wk-rfrom">{v.draft.sent ? "Sent" : "Reply"}{v.draft.to ? ` to ${v.draft.to}` : ""}</span>
-              <p><Typed key={v.draft.text} text={v.draft.text} ms={typeMs} on={live(v.last, v.draft.text) && !v.draft.sent} /></p>
+/* ------------------------------------------------------------------ mail ------------------------------------------------------------------ */
+
+const MI = {
+  menu: "M4 7h16 M4 12h16 M4 17h16", search: "M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M20 20l-4.5-4.5", pen: "M5 19l1-4L16 5l3 3L9 18z M14 7l3 3",
+  inbox: "M4 13l2.5-7h11l2.5 7v6H4z M4 13h5l1 2h4l1-2h5", star: "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z",
+  clock: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 8v4l3 2", send: "M4 12l16-8-6 16-3-7z", file: "M7 3h7l4 4v14H7z M14 3v4h4",
+  back: "M15 5l-7 7 7 7", archive: "M4 5h16v4H4z M5 9v10h14V9 M10 13h4", trash: "M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13", unread: "M4 6h16v12H4z M4 6l8 7 8-7",
+  label: "M4 5h10l6 7-6 7H4z", more: "M12 5v.01 M12 12v.01 M12 19v.01", reply: "M10 8L5 12l5 4 M5 12h9a5 5 0 0 1 5 5v1", fwd: "M14 8l5 4-5 4 M19 12h-9a5 5 0 0 0-5 5v1",
+  box: "M5 5h14v14H5z", refresh: "M19 12a7 7 0 1 1-2-5 M19 4v4h-4", clip: "M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7",
+};
+const MIc = ({ d, size = 17 }: { d: keyof typeof MI; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={MI[d]} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const AVC = ["#1A73E8", "#D93025", "#188038", "#E37400", "#9334E6", "#007B83", "#3949AB"];
+const avc = (n: string) => AVC[[...n].reduce((h, c) => h + c.charCodeAt(0), 0) % AVC.length];
+const TIMES = ["8:02 AM", "7:48 AM", "7:15 AM", "Yesterday", "Mon", "Fri"];
+
+/**
+ * A desktop mail client laid out the way Gmail and Outlook are (folders, toolbar, tabs, rows; opening a message replaces
+ * the list; the reply box sits under the message), so what learners practise here is what they meet at work.
+ */
+function MailApp({ v, typing, typeMs, title }: { v: View; typing: boolean; typeMs: number; title: string }) {
+  const m = v.open != null ? v.mails[v.open] : null;
+  const unread = v.mails.filter((_, i) => !v.seen.includes(i)).length;
+  const labels = [...new Map(v.mails.filter((x) => x.tag).map((x) => [x.tag!.text, x.tag!.c])).entries()];
+  const d = v.draft;
+  const typed = d ? <Typed key={d.text} text={d.text} ms={typeMs} on={typing && textOf(v.last) === d.text && !d.sent} /> : null;
+  const composeBox = d && (
+    <div className={`wm-compose${d.sent ? " sent" : ""}`}>
+      <div className="wm-chead">{m ? <><MIc d="reply" size={15} /> Reply</> : "New message"}{d.sent && <span className="wm-sentok">Sent ✓</span>}</div>
+      <div className="wm-cto"><span>To</span><b>{d.to ?? (m ? m.from : "")}</b></div>
+      {!m && <div className="wm-cto"><span>Subject</span><b>{d.subject ?? title}</b></div>}
+      <p className="wm-cbody">{typed}</p>
+      <div className="wm-cbar"><span className={`wm-send${d.sent ? " done" : ""}`}><MIc d="send" size={14} /> {d.sent ? "Sent" : "Send"}</span><MIc d="clip" /><span className="wm-fmt">A</span><MIc d="trash" /></div>
+    </div>
+  );
+  const folders: [keyof typeof MI, string, number | null][] = [["inbox", "Inbox", unread || null], ["star", "Starred", null], ["clock", "Snoozed", null], ["send", "Sent", d?.sent ? 1 : null], ["file", "Drafts", d && !d.sent ? 1 : null]];
+  return (
+    <div className="wk-mail">
+      <div className="wm-top"><MIc d="menu" /><span className="wm-logo">Mail</span><span className="wm-search"><MIc d="search" size={15} /> Search mail</span><span className="wm-me">Me</span></div>
+      <div className="wm-cols">
+        <nav className="wm-side" aria-label="Mail folders">
+          <span className="wm-new"><MIc d="pen" size={16} /> Compose</span>
+          {folders.map(([ic, n, c]) => <span key={n} className={`wm-f${n === (m || v.mails.length || !d ? "Inbox" : "Drafts") ? " on" : ""}`}><MIc d={ic} size={15} /> {n}{c != null && <b>{c}</b>}</span>)}
+          {labels.length > 0 && <span className="wm-lh">Labels</span>}
+          {labels.map(([t, c]) => <span key={t} className="wm-f"><i className={`wm-dot ${c}`} /> {t}</span>)}
+        </nav>
+        <div className="wm-main">
+          {m ? (
+            <div className="wm-read">
+              <div className="wm-tb"><MIc d="back" /><MIc d="archive" /><MIc d="trash" /><MIc d="unread" /><MIc d="label" /><span className="wm-sp" /><MIc d="more" /></div>
+              <div className="wm-subj"><h4>{m.subject}</h4><span className="wm-chip">Inbox</span>{m.tag && <span className={`wk-tag ${m.tag.c}`}>{m.tag.text}</span>}</div>
+              <div className="wm-from">
+                <span className="wm-av" style={{ background: avc(m.from) }}>{m.from[0]?.toUpperCase()}</span>
+                <span className="wm-who"><span><strong>{m.from}</strong><small>{TIMES[v.open ?? 0]}</small></span><small>to me ▾</small></span>
+                <span className="wm-ics"><MIc d="star" /><MIc d="reply" /><MIc d="more" /></span>
+              </div>
+              <p className="wm-body">{m.body}</p>
+              {composeBox ?? <div className="wm-btns"><span><MIc d="reply" size={15} /> Reply</span><span><MIc d="fwd" size={15} /> Forward</span></div>}
             </div>
+          ) : d && !v.mails.length ? (
+            <div className="wm-read">{composeBox}</div>
+          ) : (
+            <>
+              <div className="wm-tb"><MIc d="box" size={15} /><MIc d="refresh" size={15} /><MIc d="more" size={15} /><span className="wm-sp" /><small>{v.mails.length ? `1–${v.mails.length} of ${v.mails.length}` : ""}</small></div>
+              <div className="wm-tabs"><span className="on"><MIc d="inbox" size={15} /> Primary</span><span>Promotions</span><span>Updates</span></div>
+              <ul className="wm-list" aria-label="Inbox">
+                {v.mails.length === 0 && <li className="wm-empty">No new mail. You are all caught up.</li>}
+                {v.mails.map((x, i) => (
+                  <li key={i} className={v.seen.includes(i) ? "" : "unread"}>
+                    <span className="wm-ck" aria-hidden="true" /><span className="wm-st"><MIc d="star" size={15} /></span>
+                    <span className="wm-fr">{x.from}</span>
+                    <span className="wm-sn">{x.tag && <span className={`wk-tag ${x.tag.c}`}>{x.tag.text}</span>}<b>{x.subject}</b><span> – {x.body}</span></span>
+                    <span className="wm-tm">{TIMES[i] ?? "Mon"}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
+
+function Screen({ app, v, typing, typeMs, title }: { app: WorkApp; v: View; typing: boolean; typeMs: number; title: string }) {
+  const live = (e: WorkEvent | null, text: string) => typing && textOf(e) === text;
+  if (app === "mail") return <MailApp v={v} typing={typing} typeMs={typeMs} title={title} />;
   if (app === "docs") return (
     <div className="wk-doc"><div className="wk-page">
       {v.doc.map((b, i) => b.k === "h" ? <h4 key={i}>{b.text}</h4> : b.k === "li" ? <p key={i} className={`wk-li ${b.hl ?? ""}`}>{b.text}</p>
@@ -264,7 +324,7 @@ export function WorkPlayer({ scenes, agentName, apps, company, lowData, next, on
             </nav>
             <main className="wk-main" aria-live="polite">
               {sc.sub && <span className="wk-sub">{sc.sub}</span>}
-              <Screen app={sc.app} v={view} typing={playing} typeMs={typeMs} />
+              <Screen app={sc.app} v={view} typing={playing} typeMs={typeMs} title={sc.title} />
               {view.notif && <div className="wk-notif"><AppIcon app={view.notif.app} /> {view.notif.text}</div>}
             </main>
             <aside className="wk-agent" aria-label={`${agentName}'s activity`}>

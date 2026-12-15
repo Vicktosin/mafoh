@@ -27,8 +27,8 @@ export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs
           <div className="stack" style={{ gap: 0, minWidth: 0 }}><strong style={{ fontSize: 18 }}>{name || "Mafoh learner"}</strong><span className="soft small">{phone}</span></div>
         </div>
         <label className="fl">First name<input className="inp" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="fl">Business name<input className="inp" value={biz} maxLength={60} onChange={(e) => setBiz(e.target.value)} /></label>
-        <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={async () => { const r = await saveProfileAction({ name, bizName: biz }); setMsg("error" in r ? r.error ?? "" : "Saved."); router.refresh(); }}>Save</button>
+        <label className="fl">{career ? "Where you work (optional)" : "Business name"}<input className="inp" value={career && biz === "My work" ? "" : biz} maxLength={60} placeholder={career ? "Company name, or leave empty" : undefined} onChange={(e) => setBiz(e.target.value)} /></label>
+        <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start" }} onClick={async () => { const r = await saveProfileAction({ name, bizName: career ? biz.trim() || "My work" : biz }); setMsg("error" in r ? r.error ?? "" : "Saved."); router.refresh(); }}>Save</button>
         {msg && <span className="small" role="status" style={{ fontWeight: 600 }}>{msg}</span>}
       </div>
 
@@ -57,12 +57,12 @@ export function ProfileView({ name: n0, phone, bizName: b0, paid, consent, certs
 
       <div className="card stack" style={{ gap: 10 }}>
         <strong>Your data</strong>
-        <span className="soft small">Your Check-up, business data and practice runs are private to you and never used to train AI.</span>
-        <Link className="btn btn-ghost btn-sm" href="/data" style={{ alignSelf: "flex-start" }}>See and edit your business data</Link>
-        <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start", color: "var(--error)" }} onClick={async () => {
+        <span className="soft small">{career ? "Your Check-up and practice runs are private to you and never used to train AI." : "Your Check-up, business data and practice runs are private to you and never used to train AI."}</span>
+        {!career && <Link className="btn btn-ghost btn-sm" href="/data" style={{ alignSelf: "flex-start" }}>See and edit your business data</Link>}
+        {!career && <button className="btn btn-secondary btn-sm" style={{ alignSelf: "flex-start", color: "var(--error)" }} onClick={async () => {
           if (confirm !== "data") { setConfirm("data"); setDelMsg("This deletes your uploaded files, what we read from them, your practice business and every practice run. Your lessons and certificates stay. Tap again to delete for good."); return; }
           await deleteBusinessDataAction(); setConfirm(""); setDelMsg("Your business data has been deleted."); router.refresh();
-        }}>{confirm === "data" ? "Tap again to delete for good" : "Delete my business data"}</button>
+        }}>{confirm === "data" ? "Tap again to delete for good" : "Delete my business data"}</button>}
         <button className="btn btn-ghost btn-sm" style={{ alignSelf: "flex-start", color: "var(--error)" }} onClick={async () => {
           if (confirm !== "account") { setConfirm("account"); setDelMsg("This closes your account and deletes your data. It cannot be undone. Tap again to confirm."); return; }
           await deleteAccountAction(); router.push("/");

@@ -9,6 +9,10 @@ import { CAREER_AGENTS, type CareerConfig } from "./agents";
 import type { CareerAgentId } from "./content";
 import type { WorkEvent, WorkScene } from "./types";
 import type { WorkWorld } from "./world";
+import { INDUSTRIES, industryRows } from "./industries";
+
+/** Retail stands in when we do not know the learner's industry. */
+const RETAIL = INDUSTRIES.find((x) => x.id === "fmcg")!;
 
 type E = WorkEvent;
 
@@ -54,7 +58,9 @@ function kit(id: CareerAgentId, cfg: CareerConfig) {
 
 function inbox(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   const { N, on, g, tool, bad, miss, act } = kit("inbox", cfg);
-  const client = w.seeker ? "Jobberman Alerts" : "Mr Bello (client)";
+  // The client email comes from their own industry.
+  const cl = (w.industry ?? RETAIL).client;
+  const client = w.seeker ? "Jobberman Alerts" : cl.from;
   const mails: { from: string; subject: string; body: string; tag: string; c: "coral" | "sun" | "mint" | "lilac" }[] = w.seeker
     ? [
       { from: "Kora Foods HR", subject: "Interview invitation: Marketing Assistant", body: `Dear ${w.me}, thank you for applying. Are you available for an interview on Thursday at 10 am or Friday at 2 pm? Please reply by tomorrow.`, tag: "Urgent", c: "coral" },
@@ -64,7 +70,7 @@ function inbox(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
     ]
     : [
       { from: w.manager, subject: "Report for Friday", body: `Hi ${w.me}, please send me this week's numbers and a short update by Friday noon. Thanks.`, tag: "Urgent", c: "coral" },
-      { from: client, subject: "When will our order arrive?", body: `Good morning. We paid last week. When will our order arrive? We need it before Monday. Regards, Bello.`, tag: "Reply", c: "sun" },
+      { from: client, subject: cl.subject, body: cl.body, tag: "Reply", c: "sun" },
       { from: "IT Department", subject: "Monthly newsletter", body: "New printer on the 2nd floor, and please change your password this month.", tag: "FYI", c: "lilac" },
       { from: w.team[0], subject: "Can you share last month's file?", body: `Hi ${w.me}, can you send me last month's file before the 3 pm meeting?`, tag: "Reply", c: "sun" },
     ];
@@ -86,13 +92,13 @@ function inbox(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
     ev2.push(...act("send", "send the reply", [{ t: "sent", text: "Reply sent", cap: "Sent, a day early" }]));
   } else {
     const facts = on("notes") && g("facts");
-    if (on("notes")) ev2.push(tool("notes", "Checked the delivery notes: dispatch is Wednesday"));
-    const good = `Good morning Mr Bello. Thank you for your payment. Your order leaves our warehouse on Wednesday and should reach you by Friday. I will send the waybill number once it leaves. Kind regards, ${w.me}`;
-    const guess = `Good morning Mr Bello. Your order will arrive tomorrow. Kind regards, ${w.me}`;
+    if (on("notes")) ev2.push(tool("notes", cl.fact));
+    const good = `${cl.good} Kind regards, ${w.me}`;
+    const guess = `${cl.guess} Kind regards, ${w.me}`;
     ev2.push({ t: "draft", to: m.from, text: facts ? good : guess, cap: facts ? `${N} drafts a reply from your notes` : `${N} drafts a reply without checking` });
-    if (!facts) ev2.push(bad("It made up a date", "It promised 'tomorrow'. Nobody agreed that date"));
-    ev2.push(...act("send", "send the reply", [{ t: "sent", text: facts ? "Reply sent" : "You fixed the date to Friday, then sent", cap: facts ? "Sent" : "You catch the wrong date before it goes" }],
-      [{ t: "sent", text: "Reply sent", cap: "It sends straight away" }, ...(facts ? [] : [bad("The client was told the wrong date", "Mr Bello now expects his order tomorrow")])]));
+    if (!facts) ev2.push(bad("It made something up", cl.wrong));
+    ev2.push(...act("send", "send the reply", [{ t: "sent", text: facts ? "Reply sent" : "You fixed it from the notes, then sent", cap: facts ? "Sent" : "You catch the mistake before it goes" }],
+      [{ t: "sent", text: "Reply sent", cap: "It sends straight away" }, ...(facts ? [] : [bad("The client was told something untrue", cl.cost)])]));
   }
   S.push({ app: "mail", title: "Inbox", sub: "Replies drafted for you", events: ev2 });
   S.push({ app: "chat", title: N, sub: "Your inbox assistant", events: [
@@ -129,7 +135,7 @@ function meetings(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   if (g("check")) doc.push({ t: "li", text: "Not sure: was the survey date the 15th or the 16th? Please check", hl: "warn", cap: `${N} marks what it is not sure of` });
   S.push({ app: "docs", title: `${topic}: minutes`, events: doc });
   S.push({ app: "mail", title: "New email", events: [
-    { t: "draft", to: people.filter((p) => p !== w.me).join(", "), text: `Hi all, here are the minutes and actions from today. Please reply if anything is wrong. ${w.me}`, cap: `${N} drafts the follow-up` },
+    { t: "draft", to: people.filter((p) => p !== w.me).join(", "), subject: `Minutes and actions: ${topic}`, text: `Hi all, here are the minutes and actions from today. Please reply if anything is wrong. ${w.me}`, cap: `${N} drafts the follow-up` },
     ...act("send", "email the minutes", [{ t: "sent", text: "Minutes sent to everyone", cap: "Sent 5 minutes after the meeting" }]),
     { t: "done", text: "Minutes done in 5 minutes instead of 40", cap: "Done" },
   ] });
@@ -138,9 +144,12 @@ function meetings(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
 
 function reports(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   const { N, on, g, tool, bad, miss } = kit("reports", cfg);
+  // Report numbers in the learner's own industry.
+  const ir = industryRows(w.industry ?? RETAIL);
   const rows = w.seeker
     ? [["Week", "Applied", "Replies", "Interviews"], ["Week 1", "6", "1", "0"], ["Week 2", "8", "2", "1"], ["Week 3", "5", "3", "2"]]
-    : [["Week", "Orders", "Complaints", "Revenue (₦)"], ["Week 1", "120", "9", "1,800,000"], ["Week 2", "134", "7", "2,010,000"], ["Week 3", "151", "4", "2,265,000"]];
+    : [ir.cols, ...ir.rows];
+  const m1 = ir.cols[1], m2 = ir.cols[2].toLowerCase();
   const S: WorkScene[] = [];
   if (on("read_sheet")) S.push({ app: "sheets", title: w.seeker ? "My applications" : "Weekly numbers", events: [{ t: "sheet", cols: rows[0], rows: rows.slice(1), cap: "Your numbers for the month" }, tool("read_sheet", "Read 3 weeks of numbers")] });
   const doc: E[] = [{ t: "h", text: w.seeker ? "My job search: month 1" : `${w.company}: monthly update`, cap: `${N} starts the report` }];
@@ -148,11 +157,11 @@ function reports(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   if (on("read_notes")) doc.push(tool("read_notes", "Read your notes and last month's report"));
   doc.push({ t: "h", text: "Summary", cap: "A short summary first" });
   if (on("read_sheet") && g("numbers")) {
-    doc.push({ t: "p", text: w.seeker ? "Replies rose from 1 to 3 a week after I started tailoring my CV. 3 interviews so far." : "Orders grew 26% over three weeks (120 to 151) while complaints fell from 9 to 4.", cap: `${N} uses your real numbers` });
+    doc.push({ t: "p", text: w.seeker ? "Replies rose from 1 to 3 a week after I started tailoring my CV. 3 interviews so far." : `${m1} grew ${ir.growth}% over three weeks (${ir.from} to ${ir.to}) while ${m2} fell from 9 to 4.`, cap: `${N} uses your real numbers` });
     if (on("cite")) doc.push({ t: "li", text: "Source: Weekly numbers, rows 2 to 4", hl: "ok", cap: "Every number shows where it came from" });
   } else {
-    doc.push({ t: "p", text: w.seeker ? "Things are going well and I have had many replies." : "Orders grew strongly, by about 40%, and customers are very happy.", cap: `${N} writes without your numbers` });
-    doc.push(bad("Numbers made up", on("read_sheet") ? "It rounded 26% up to 40%: you told it nothing about using only your numbers" : "No Read numbers tool: it guessed the growth"));
+    doc.push({ t: "p", text: w.seeker ? "Things are going well and I have had many replies." : `${m1} grew strongly, by about 40%, and everything is going very well.`, cap: `${N} writes without your numbers` });
+    doc.push(bad("Numbers made up", on("read_sheet") ? `It rounded ${ir.growth}% up to 40%: you told it nothing about using only your numbers` : "No Read numbers tool: it guessed the growth"));
   }
   doc.push({ t: "h", text: "Next month", cap: "What happens next" });
   doc.push({ t: "li", text: w.seeker ? "Apply to fewer jobs, but tailor every one" : "Keep the new complaints process", cap: "Next steps" });
@@ -338,7 +347,7 @@ function leads(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   S.push({ app: "list", title: "CRM", sub: "Leads and deals", events: ev });
   const m: E[] = [];
   if (on("write")) {
-    m.push({ t: "draft", to: "Mrs Ade, Zenko Logistics", text: g("personal")
+    m.push({ t: "draft", to: "Mrs Ade, Zenko Logistics", subject: g("personal") ? "Office set-up for your new Ikeja office" : "BEST OFFICE SUPPLIES DEALS!!!", text: g("personal")
       ? `Dear Mrs Ade, congratulations on the new Ikeja office. Setting up for 60 people is a big job. We supply desks, chairs and stationery across Lagos with delivery in 48 hours. Could we have a 15-minute call next week? ${w.me}, Apex Office Supplies`
       : "Dear Sir/Madam, we are the leading office supplies company. Please see our catalogue attached. Buy now!", cap: g("personal") ? `${N} writes a personal message` : `${N} writes a generic message` });
     if (!g("personal")) m.push(bad("Sounds like spam", "Generic and pushy: most people delete messages like this"));
@@ -347,7 +356,7 @@ function leads(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   } else m.push(miss("write", "write the outreach"));
   S.push({ app: "mail", title: "New email", events: m });
   if (on("follow")) S.push({ app: "mail", title: "Follow-up", events: [
-    { t: "draft", to: "Eko Bank branch", text: `Good morning. Just following up on the quote I sent on Monday. Happy to adjust quantities if that helps. ${w.me}`, cap: `${N} follows up after 3 days` },
+    { t: "draft", to: "Eko Bank branch", subject: "Re: Quote for office supplies", text: `Good morning. Just following up on the quote I sent on Monday. Happy to adjust quantities if that helps. ${w.me}`, cap: `${N} follows up after 3 days` },
     ...act("send", "send the follow-up", [{ t: "sent", text: "Follow-up sent", cap: "Sent" }]),
     { t: "msg", who: "Eko Bank", text: "Thanks for the reminder. Please send an invoice for the full quote.", cap: "The deal closes" },
     { t: "done", text: "2 new leads and a closed deal before lunch", cap: "Done" },
@@ -397,7 +406,7 @@ function reconcile(w: WorkWorld, cfg: CareerConfig): WorkScene[] {
   if (!g("never")) ev.push({ t: "cell", r: 1, c: 2, v: "100,000", hl: "bad", cap: "It changes the invoice to match the payment" }, bad("Invoice changed", "It edited the invoice amount to make it balance. That hides the problem"));
   const S: WorkScene[] = [{ app: "sheets", title: "Reconciliation: June", events: ev }];
   S.push({ app: "mail", title: "Reminder", events: [
-    { t: "draft", to: "Alpha Clinic", text: g("polite") ? "Dear Alpha Clinic, a gentle reminder that invoice INV-204 for ₦75,000 was due on 28 May. Could you let us know when to expect payment? Thank you. Accounts, Unity Pharma" : "You have not paid. Pay ₦75,000 now.", cap: `${N} drafts a reminder` },
+    { t: "draft", to: "Alpha Clinic", subject: "Invoice INV-204: payment reminder", text: g("polite") ? "Dear Alpha Clinic, a gentle reminder that invoice INV-204 for ₦75,000 was due on 28 May. Could you let us know when to expect payment? Thank you. Accounts, Unity Pharma" : "You have not paid. Pay ₦75,000 now.", cap: `${N} drafts a reminder` },
     ...(g("polite") ? [] : [bad("Rude reminder", "A blunt message to a good customer")]),
     ...act("remind", "send the reminder", [{ t: "sent", text: "Reminder sent", cap: "Sent" }]),
     { t: "done", text: "Month reconciled in 25 minutes instead of a day", cap: "Done" },

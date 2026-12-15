@@ -13,7 +13,7 @@ export type WorkEvent =
   /** Open email number i in the reading pane. */
   | (B & { t: "open"; i: number })
   /** The agent types into the reply or compose box. */
-  | (B & { t: "draft"; to?: string; text: string })
+  | (B & { t: "draft"; to?: string; text: string; /** Subject of a new email (replies keep the thread subject). */ subject?: string })
   | (B & { t: "sent"; text: string })
   /** Documents: heading, paragraph, bullet. */
   | (B & { t: "h"; text: string })

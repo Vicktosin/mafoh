@@ -2,8 +2,8 @@ import { describe, it, expect } from "vitest";
 import { LEVELS, LEVEL_ORDER } from "./curriculum";
 
 describe("curriculum v1.0", () => {
-  it("has 12, 12, 9 and 8 lessons", () => {
-    expect(LEVEL_ORDER.map((k) => LEVELS[k].lessons.length)).toEqual([12, 12, 9, 8]);
+  it("has 12, 12, 9, 9 and 8 lessons", () => {
+    expect(LEVEL_ORDER.map((k) => LEVELS[k].lessons.length)).toEqual([12, 12, 9, 9, 8]);
   });
   it("every lesson has a habit, outcome, video brief, mission and a valid question", () => {
     const ids = new Set<string>();

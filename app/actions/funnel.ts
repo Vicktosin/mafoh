@@ -54,6 +54,7 @@ export async function waitlistAction(contact: unknown, goal: unknown, note: unkn
 const CareerAnswersZ = z.object({
   role: idx.optional(), tasks: z.array(idx).max(6).optional(), common: z.array(idx).max(7).optional(), tools: z.array(idx).max(12).optional(),
   hours: idx.optional(), ai: idx.optional(), want: idx.optional(), about: z.string().max(1200).optional(), problem: z.string().max(1200).optional(),
+  industry: idx.optional(), industryOther: z.string().max(80).optional(), companyDo: z.string().max(600).optional(), workday: z.string().max(1200).optional(),
 });
 
 /** Save the career Check-up (anonymous allowed) and, when signed in, put the account on the career path. */

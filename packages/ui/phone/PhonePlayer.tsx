@@ -9,7 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { PhoneEvent, Post, Scene, SceneList } from "@mafoh/simulation/types";
 import { BIZ_TYPES, appInfo, appKey, appOf, type ScreenAppId } from "./apps";
 import { AppIcon, PhoneCtx, usePhone as usePhoneCtx, type PhoneBusiness, type PhoneCtxValue, type TypingTarget } from "./pieces";
-import { HomeScreen, ListScreen, SceneView, SocialProfile } from "./screens";
+import { HomeScreen, InboxScreen, ListScreen, SceneView, SocialProfile, inboxFiller, type InboxItem } from "./screens";
 import { buildSteps, captionOf, evDur, eventAt, extraBefore, humanDur, typeTime, type Step } from "./timing";
 import { closeAppAnim, fingerTap, openAppAnim, primeSpeech, relRect, smoothScroll, speak, stopSpeech, type Pt } from "./motion";
 
@@ -355,7 +355,7 @@ function Player(p: PhonePlayerProps & { scenes: SceneList }) {
     } else if (top.startsWith("seg:")) {
       const si = +top.slice(4), seg = scenes[si];
       if (seg && !["lock", "dash", "list"].includes(seg.app)) {
-        const lbl = seg.app === "call" ? "Play the call" : seg.app === "mail" ? "Watch the reply being written" : seg.app === "browser" ? "Watch it being built" : seg.app === "feed" ? "Watch it happen" : "Watch the conversation";
+        const lbl = seg.app === "call" ? "Play the call" : seg.app === "mail" ? "Watch the reply being written" : seg.app === "browser" ? "Watch it being built" : seg.app === "feed" ? "Watch it happen" : seg.app === "ads" ? "Watch it being set up" : "Watch the conversation";
         segOverlay = (
           <button type="button" className="seg-play" onClick={() => { stopSpeech(); if (sound) primeSpeech(); setSegp({ s: si, e: 0, playing: true }); }}>
             <PlayGlyph /> {lbl}
@@ -485,7 +485,7 @@ function Row({ i, av, avStyle, title, sub, time }: { i?: number; av: string; avS
 }
 
 function ExploreScreen({ top, scenes, segp, filler }: { top: string; scenes: Scene[]; segp: SegPlay | null; filler: Post[] }) {
-
+  const bizName = usePhoneCtx().biz.name;
   if (top === "home") return <HomeScreen badges={badgesOf(scenes)} />;
   if (top.startsWith("seg:")) {
     const i = +top.slice(4), seg = scenes[i];
@@ -500,18 +500,17 @@ function ExploreScreen({ top, scenes, segp, filler }: { top: string; scenes: Sce
 
   if (id === "mail") {
     const mails = scenes.map((_, i) => i).filter((i) => scenes[i].app === "mail");
-    return (
-      <ListScreen
-        title="Inbox"
-        rows={[
-          ...mails.map((i) => {
-            const first = scenes[i].events.find((e) => e.t === "in") as { text?: string } | undefined;
-            return <Row key={`m${i}`} i={i} av={(scenes[i].sub ?? "?")[0]} title={scenes[i].sub ?? ""} sub={<><b style={{ color: "#111", fontWeight: 600 }}>{scenes[i].title}</b> {first?.text ?? ""}</>} time="Replied" />;
-          }),
-          ...lockEvents.filter((e) => e.app === "Yu mail").map((e, j) => <Row key={`l${j}`} av="M" title="Mafoh" sub={e.text} time={`Day ${e.day}`} />),
-        ]}
-      />
-    );
+    const items: InboxItem[] = [
+      ...mails.map((i): InboxItem => {
+        const evs = scenes[i].events;
+        const first = evs.find((e) => e.t === "in") as { text?: string; who?: string } | undefined;
+        const replied = evs.some((e) => e.t === "out");
+        return { from: first?.who ?? scenes[i].sub ?? "?", subject: scenes[i].title, snippet: first?.text ?? "", time: `9:${41 - i} AM`, unread: !replied, tag: replied ? "Replied" : undefined, open: `seg:${i}` };
+      }),
+      ...lockEvents.filter((e) => e.app === "Yu mail").map((e): InboxItem => ({ from: "Mafoh", subject: e.text, snippet: e.text, time: `Day ${e.day}` })),
+      ...inboxFiller(bizName),
+    ];
+    return <InboxScreen items={items} />;
   }
   if (id === "phone") {
     return <ListScreen title="Recent calls" rows={idx.map((i) => <Row key={i} i={i} av={scenes[i].title[0]} avStyle={{ background: "#34C759", color: "#fff" }} title={scenes[i].title} sub={`${scenes[i].sub ?? ""} · made by your agent`} time={`0:${String(scenes[i].events.filter((e) => e.t === "say").length * 9).padStart(2, "0")}`} />)} />;

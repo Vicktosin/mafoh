@@ -91,6 +91,47 @@ function baseScenes(k: AgentKind, a: AgentConfig, w: World): Scene[] {
     }
   }
 
+  if (k === "ads") {
+    const p = makePosts(w, N, 1.1, 3)[0], type = bizTypeLabel(w).toLowerCase() || "what you sell";
+    const short = it.n.split(" (")[0], kw = short.toLowerCase();
+    const setup: (PhoneEvent | null)[] = [
+      { t: "adfield", k: "goal", v: "Messages on WhatsApp", cap: `${N} picks the goal: WhatsApp messages, not just likes` },
+      on("ad_audience") ? { t: "adfield", k: "audience", v: `Within 15 km of you · Ages 18 to 45 · Interested in ${type}`, cap: `${N} chooses who sees the ad` }
+        : bad("Everyone", "No Choose audience tool: the ad would show to anyone in Nigeria, even far outside your delivery area"),
+      on("read_products", "create_ad") ? { t: "adfield", k: "creative", v: `${it.n} for ${naira(Math.round(it.p * 0.9))} this week. Same-day delivery. Tap to message us on WhatsApp.`, post: p, cap: `${N} writes the ad with your real price` }
+        : bad("No ad", on("create_ad") ? "No Read products tool: it cannot see your prices to put in the ad" : "No Create ad tool: there is nothing to show people"),
+      on("set_budget") ? { t: "adfield", k: "budget", v: `${naira(5000)} a day · stops after 7 days`, cap: `${N} sets the budget you allowed` }
+        : bad("No limit", "No Set budget tool: nothing stops the ad spending more than you planned"),
+      on("launch_ads") ? { t: "note", text: "Waiting for your OK to launch", cap: `${N} asks you before it spends money` } : bad("Not live", "No Launch ads tool: the ad stays a draft"),
+      on("launch_ads") ? { t: "adlive", text: "Active · in review by Meta for a few minutes", cap: "You approve. The ad goes live" } : NONE,
+    ];
+    S1.push({ app: "ads", title: "New campaign", sub: "Facebook and Instagram", events: setup.filter(keep) });
+    if (on("create_ad", "launch_ads")) S1.push({ app: "ads", title: "Google search ad", sub: "Google Ads", events: [
+      { t: "adfield", k: "keywords", v: `"${kw} near me" · "buy ${kw}" · "${type} delivery"`, cap: `${N} picks what people type into Google` },
+      { t: "adfield", k: "search", v: `${biz}: ${short} from ${naira(it.p)}|Same-day delivery. Order in one WhatsApp message. Open today.`, cap: `${N} writes the search ad` },
+      { t: "adlive", text: "Active · shows when people search", cap: "It shows when someone searches for what you sell" },
+    ] });
+    S1.push({ app: "ads", title: "Tracking", sub: "Google Analytics and Meta Pixel", events: on("setup_tracking") ? [
+      { t: "adtrack", k: "ga", cap: `${N} connects Google Analytics to your website` },
+      { t: "adtrack", k: "pixel", cap: `${N} adds the Meta Pixel to your Order button` },
+      { t: "note", text: "Every sale now shows which ad brought it", cap: "Now you can see what each naira brought" },
+    ] : [bad("Blind", "No Set up tracking tool: you cannot tell which ad brought a sale")] });
+    if (on("launch_ads")) S1.push({ app: "ads", title: "Results after 3 days", sub: "Ads Manager", events: [
+      { t: "adstat", label: "Spent", v: naira(15000), cap: "Three days later" },
+      { t: "adstat", label: "People reached", v: "8,400", cap: "How many people saw it" },
+      { t: "adstat", label: "WhatsApp messages", v: "47", hl: "ok", cap: "Messages from people who want to buy" },
+      ...(on("read_ad_results") ? ([
+        { t: "adstat", label: "Offer ad: cost per message", v: naira(210), hl: "ok", cap: `${N} compares the two ads` },
+        { t: "adstat", label: "Brand ad: cost per message", v: `${naira(780)} · paused`, hl: "bad", cap: `${N} pauses the ad that wastes money` },
+        { t: "note", text: "Moved the brand ad's money to the offer ad", cap: "The money goes where it works" },
+      ] as PhoneEvent[]) : [bad("Wasted money", "No Read ad results tool: the costly ad kept spending")]),
+    ] });
+    if (on("launch_ads", "create_ad")) S1.push({ app: "chat", theme: "wa", title: "Blessing", sub: "From your Instagram ad", events: [
+      { t: "in", text: `Hi, I saw your ad on Instagram. Is ${it.n} still ${naira(Math.round(it.p * 0.9))}?`, cap: "A message from the ad" },
+      { t: "note", text: "This chat came from your offer ad", cap: "Tracking shows which ad brought her" },
+    ] });
+  }
+
   if (k === "web") {
     const secs = ["hero", "products", "reviews", "order", "footer"] as const;
     const need: Record<(typeof secs)[number], string[]> = { hero: ["design_site"], products: ["read_products", "write_pages"], reviews: ["write_pages"], order: ["design_site"], footer: ["write_pages"] };
@@ -332,6 +373,7 @@ const TASKMATCH: Partial<Record<AgentKind, RegExp[]>> = {
   comply: [/deadline|renewal/i, /receipt/i, /polic/i],
   advisor: [/38%|insights|best/i, /5%|what-if|what if/i, /delivery|minimum order|money leak/i],
   web: [/hero|products|design|build|section/i, /price/i, /publish|live|enquiry/i],
+  ads: [/New campaign|Instagram ad/i, /Tracking/i, /Results/i],
   create: [],
 };
 const XTASKS: Partial<Record<AgentKind, (RegExp | null)[]>> = {

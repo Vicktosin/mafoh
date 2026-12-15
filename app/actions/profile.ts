@@ -11,7 +11,7 @@ import { latestAnswers } from "@mafoh/funnel/server";
 export async function saveProfileAction(raw: unknown) {
   const s = await getSession();
   const p = z.object({ name: z.string().trim().min(1).max(40), bizName: z.string().trim().min(1).max(60) }).safeParse(raw);
-  if (!s || !p.success) return { error: "Add your name and business name." };
+  if (!s || !p.success) return { error: String((raw as { name?: unknown })?.name ?? "").trim() ? "Add your business name." : "Add your first name." };
   await updateUser(s.uid, { name: p.data.name });
   await upsertBusiness(s.uid, { name: p.data.bizName });
   await updateTwinBusiness(s.uid, async () => ({ bizName: p.data.bizName, answers: (await latestAnswers(s.uid)) ?? {} }), { bizName: p.data.bizName });

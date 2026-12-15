@@ -36,7 +36,7 @@ export const INSTR: [string, string][] = [
   ["vague", "Be helpful."],
 ];
 export const BUILD_TOOLS = ["check_store", "create_order", "reply", "send_receipt", "refund", "change_prices"];
-export const HANDOFFS: [string, string][] = [["ops", "Operations agent"], ["marketing", "Marketing agent"], ["none", "Nobody"]];
+export const HANDOFFS: [string, string][] = [["ops", "Operations agent"], ["marketing", "Social media agent"], ["none", "Nobody"]];
 export const OPS_DOES: [string, string, boolean][] = [["stock", "Update the stock in Store", true], ["alert", "Alert me (the owner)", true], ["post", "Post the order on Social media", false]];
 
 export const WsConfigSchema = z.object({
@@ -245,7 +245,7 @@ export function wsRun(kind: WsKind, cfg: WsConfig, w: WsWorld): WsRun {
     case "team": {
       const ops = cfg.handoff === "ops", d = new Set(cfg.opsDoes ?? []);
       const s: Scene[] = [chat("Chika", [inn(`Please confirm my order: 2 ${a.n}.`, "Chika orders"), out(`Confirmed, Chika! 2 ${a.n} for ${naira(a.p * 2)}.`, "Reply agent: confirms the order"),
-        ops ? tool("Handed the order to the operations agent", true, "Reply agent hands over", "Stock and alerts are the operations agent's job") : bad(cfg.handoff === "marketing" ? "Handed to the marketing agent, which does not handle orders." : "No handoff: nobody updates stock or tells you.", "No one picks up the order")])];
+        ops ? tool("Handed the order to the operations agent", true, "Reply agent hands over", "Stock and alerts are the operations agent's job") : bad(cfg.handoff === "marketing" ? "Handed to the social media agent, which does not handle orders." : "No handoff: nobody updates stock or tells you.", "No one picks up the order")])];
       if (ops) {
         s.push(list("Stock", [d.has("stock") ? [a.n, "14 → 12", "Updated", "ok", "Operations agent: updates stock"] : [a.n, "Still shows 14", "Not updated", "bad", "Operations agent: stock not updated"]], "Store"));
         if (d.has("alert")) s.push({ app: "dash", title: "New order", stats: [["Orders today", 4, ""], ["Value", a.p * 2, "₦"]], chart: [2, 3, 1, 4, 2, 3, 4], events: [notif("Mafoh", `Operations agent: new order from Chika, 2 ${a.n}`, "Operations agent: alerts you"), { t: "stat", i: 0, cap: "You see it at once" }] });

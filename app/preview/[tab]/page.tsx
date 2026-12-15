@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { JOBS } from "@mafoh/agents/catalogue";
 import { PreviewView } from "./view";
 
-const TABS = ["day", "customers", "sales", "marketing", "operations", "money", "bookings", "staff", "followups", "admin", "insights", "website", "content"];
+/** "A day", then one tab per job in the agent catalogue. */
+const TABS = ["day", ...JOBS.map((j) => j[0] as string)];
 
 async function PreviewInner({ params }: { params: Promise<{ tab: string }> }) {
   const { tab } = await params;

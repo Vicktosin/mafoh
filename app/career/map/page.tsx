@@ -6,6 +6,7 @@ import { ThemeButton } from "@mafoh/ui/prefs";
 import { READY } from "@mafoh/funnel/map";
 import { careerMap } from "@mafoh/career/map";
 import { roleIdOf, roleOf } from "@mafoh/career/content";
+import { industryOf } from "@mafoh/career/industries";
 import { useFunnel } from "@mafoh/funnel/store";
 import { track } from "@mafoh/engagement/analytics";
 
@@ -19,7 +20,7 @@ export default function CareerMapPage() {
   if (!ready) return <div className="ob wide"><div className="skel" style={{ height: 420, marginTop: 60 }} /></div>;
   if (s.career.role == null) return (
     <div className="ob"><div className="row between"><Logo /></div><div className="spacer" />
-      <h1 style={{ fontSize: 28 }}>Take the Career Check-up first</h1><p className="soft">Two short pages, then your Career Map is ready.</p>
+      <h1 style={{ fontSize: 28 }}>Take the Career Check-up first</h1><p className="soft">Three short pages, then your Career Map is ready.</p>
       <Link className="btn btn-primary btn-block" href="/career">Start my Career Check-up</Link><div className="spacer" /></div>
   );
 
@@ -28,6 +29,7 @@ export default function CareerMapPage() {
   const R = 80, C = 2 * Math.PI * R;
   const offsets = P.reduce<number[]>((a, p, i) => [...a, i === 0 ? 0 : a[i - 1] + (C * P[i - 1].pct) / 100], []);
   const role = roleOf(roleIdOf(s.career));
+  const industry = industryOf(s.career.industry)?.label ?? s.career.industryOther?.trim() ?? "";
   const who = s.ownerName.trim() ? `${s.ownerName.trim().split(" ")[0]}'s work` : role.id === "seeker" ? "Your job search" : "Your work";
 
   return (
@@ -37,8 +39,14 @@ export default function CareerMapPage() {
       <div className="stack" style={{ gap: 6 }}>
         <span className="over coral">Your AI Career Map</span>
         <h1 style={{ fontSize: 32 }}>{who}</h1>
-        <span className="chip lilac" style={{ alignSelf: "flex-start" }}>{role.label}{s.company.trim() ? ` · ${s.company.trim()}` : ""}</span>
+        <span className="row" style={{ gap: 6 }}>
+          <span className="chip lilac">{role.label}{s.company.trim() ? ` · ${s.company.trim()}` : ""}</span>
+          {industry && <span className="chip sun">{industry}</span>}
+        </span>
         {s.career.about?.trim() && <p className="soft">{s.career.about.trim()}</p>}
+        {s.career.workday?.trim() && (
+          <details className="soft small"><summary style={{ cursor: "pointer", fontWeight: 700 }}>Your typical day, as you told us</summary><p style={{ marginTop: 6, whiteSpace: "pre-line" }}>{s.career.workday.trim()}</p></details>
+        )}
       </div>
       <div className="card deep stack" style={{ gap: 10, padding: 22 }}>
         <span className="over">From your Check-up, this is what is hardest right now</span>

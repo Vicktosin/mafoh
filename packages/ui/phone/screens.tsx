@@ -1,8 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import type { PhoneEvent, Post, Scene } from "@mafoh/simulation/types";
-import { APPS, DOCK, appKey, type ScreenAppId } from "./apps";
-import { AppIcon, BubbleIcon, Chev, HeartIcon, PostTile, StatusBar, Typed, naira, usePhone } from "./pieces";
+import { APPS, BIZ_TYPES, DOCK, appKey, type ScreenAppId } from "./apps";
+import { AppIcon, BubbleIcon, Chev, HeartIcon, PostTile, StatusBar, Typed, naira, useAiPhoto, usePhone } from "./pieces";
 
 type E<T extends PhoneEvent["t"]> = Extract<PhoneEvent, { t: T }>;
 const txt = (e: PhoneEvent) => ("text" in e && typeof e.text === "string" ? e.text : "");
@@ -15,10 +15,11 @@ export function SceneView({ seg, s, evs, live }: { seg: Scene; s: number; evs: P
     case "feed": return seg.mode === "compose" ? <ComposeScreen seg={seg} evs={evs} /> : <PostScreen seg={seg} evs={evs} />;
     case "browser": return <BrowserScreen seg={seg} evs={evs} />;
     case "list": return <ListApp seg={seg} evs={evs} />;
-    case "mail": return <MailScreen seg={seg} evs={evs} live={live} />;
+    case "mail": return <MailScreen seg={seg} s={s} evs={evs} live={live} />;
     case "lock": return <LockScreen evs={evs} />;
     case "dash": return <DashScreen seg={seg} evs={evs} />;
     case "studio": return <StudioScreen seg={seg} s={s} evs={evs} live={live} />;
+    case "ads": return <AdsScreen seg={seg} evs={evs} />;
     default: return <div className="app lsx"><StatusBar /></div>;
   }
 }
@@ -129,25 +130,127 @@ function PostScreen({ seg, evs }: { seg: Scene; evs: PhoneEvent[] }) {
   );
 }
 
-const PAL: [string, string][] = [["#FF5B3A", "#FFFFFF"], ["#1A1B3A", "#FFC53D"], ["#1FC28B", "#0B2B20"], ["#B9A7FF", "#1A1B3A"], ["#FFC53D", "#1A1B3A"], ["#FFF1E6", "#C7381A"]];
+/** Website colour themes: [brand, accent, soft background]. Picked from the business type, so each kind of business gets its own look. */
+const SITE_THEMES: [string, string, string][] = [["#0F5C4A", "#F2B544", "#F4F0E8"], ["#4B2A63", "#F28C6B", "#F8F2EF"], ["#13294B", "#FF7A45", "#F1F4F9"], ["#8A3520", "#E9B949", "#FBF4EC"]];
+const SITE_TAG: Record<string, string> = {
+  Pharmacy: "Genuine medicines and friendly advice, delivered the same day.",
+  "Fashion and clothing": "Pieces you will love, at prices that make sense.",
+  "Food and catering": "Fresh, tasty and on time, for every table.",
+  "Beauty and salon": "Look and feel your best, booked in minutes.",
+  "Shop or supermarket": "Everything you need, delivered to your door today.",
+  "Logistics and delivery": "Picked up fast, delivered safely, tracked all the way.",
+  "School or training": "Practical learning that gets you results.",
+};
+
+function SitePhoto({ item, alt, cls, fallback, label = true }: { item: string; alt: string; cls: string; fallback: [string, string]; label?: boolean }) {
+  const { biz, aiImages } = usePhone();
+  const photo = useAiPhoto(aiImages ? `${item}|${biz.typeLabel}` : null);
+  return (
+    <div className={`${cls}${photo ? " has" : ""}`} style={{ background: `linear-gradient(135deg, ${fallback[0]}, ${fallback[1]})` }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- generated image, sized by CSS */}
+      {photo ? <img src={photo} alt={alt} /> : label ? <span>{item.split(" (")[0]}</span> : null}
+    </div>
+  );
+}
+
+const Stars = ({ n = 5 }: { n?: number }) => <span className="st-stars" aria-label={`${n} out of 5 stars`}>{"★★★★★".slice(0, n)}<i>{"★★★★★".slice(n)}</i></span>;
 
 function BrowserScreen({ seg, evs }: { seg: Scene; evs: PhoneEvent[] }) {
   const { biz, act } = usePhone();
   const done = evs.filter((e): e is E<"section"> => e.t === "section").map((e) => e.sec);
   const tap = evs.some((e) => e.t === "tap");
+  const ti = Math.max(0, BIZ_TYPES.indexOf(biz.typeLabel));
+  const [brand, accent, soft] = SITE_THEMES[ti % SITE_THEMES.length];
+  const items = biz.items.length ? biz.items : [{ n: "Best seller", p: 5000 }];
+  const lead = items[0];
+  const order = () => act("open:chats");
   const S: Record<string, ReactNode> = {
-    hero: <div className="site-hero"><span className="small" style={{ fontWeight: 700, opacity: 0.85 }}>{biz.typeLabel} · Same-day delivery</span><strong className="disp" style={{ fontSize: 24, color: "#fff" }}>{biz.name}</strong><span className="small">Quality you can trust, delivered to your door.</span></div>,
-    products: <div className="site-sec"><strong>Our best sellers</strong><div className="site-grid">{biz.items.slice(0, 4).map((x, j) => <div className="site-card" key={j}><div className="site-img" style={{ background: PAL[j % PAL.length][0], color: PAL[j % PAL.length][1] }}>{x.n.split(" (")[0]}</div><span className="small" style={{ fontWeight: 700 }}>{x.n}</span><span className="small">{naira(x.p)}</span></div>)}</div></div>,
-    reviews: <div className="site-sec"><strong>What customers say</strong><span className="small">&quot;Fast delivery and good prices.&quot; · Aisha</span><span className="small">&quot;They answered me at night!&quot; · Emeka</span></div>,
-    order: <div className="site-sec" style={{ alignItems: "flex-start" }}><button type="button" className={`site-btn${tap ? " tap" : ""}`} onClick={() => act("open:chats")}>Order on WhatsApp</button></div>,
-    footer: <div className="site-sec site-foot"><span className="small">{biz.hours}</span><span className="small">{biz.delivery}</span></div>,
+    hero: (
+      <section className="st-hero">
+        <SitePhoto item={lead.n} alt={`${lead.n} at ${biz.name}`} cls="st-hero-img" fallback={[brand, accent]} label={false} />
+        <div className="st-hero-in">
+          <span className="st-eyebrow">{biz.typeLabel && biz.typeLabel !== "Something else" ? biz.typeLabel : "Local business"}</span>
+          <h2>{biz.name}</h2>
+          <p>{SITE_TAG[biz.typeLabel] ?? "Quality you can trust, delivered to your door."}</p>
+          <div className="st-ctas">
+            <button type="button" className="st-btn" onClick={order}>Order on WhatsApp</button>
+            <span className="st-btn ghost">See prices</span>
+          </div>
+          <div className="st-trust"><span><Stars /> 4.9 (120+)</span><span>Same-day delivery</span></div>
+        </div>
+      </section>
+    ),
+    products: (
+      <section className="st-sec">
+        <span className="st-kicker">Shop</span>
+        <h3>Our best sellers</h3>
+        <div className="st-grid">
+          {items.slice(0, 4).map((x, j) => (
+            <article className="st-card" key={j}>
+              {j < 2 ? <SitePhoto item={x.n} alt={x.n} cls="st-img" fallback={j ? [accent, brand] : [brand, accent]} />
+                : <div className="st-img" style={{ background: j % 2 ? soft : `${accent}33`, color: brand }}><span>{x.n.split(" (")[0]}</span></div>}
+              <div className="st-card-b">
+                <strong>{x.n}</strong>
+                <span className="st-price">{naira(x.p)}</span>
+              </div>
+              <span className="st-add" aria-hidden="true">+</span>
+            </article>
+          ))}
+        </div>
+      </section>
+    ),
+    reviews: (
+      <section className="st-sec st-soft">
+        <span className="st-kicker">Reviews</span>
+        <h3>Loved by our customers</h3>
+        <div className="st-score"><strong>4.9</strong><span><Stars /><small>From 120 reviews</small></span></div>
+        {([["Aisha B.", "Fast delivery and fair prices. I ordered at 10 and had it before lunch.", 5], ["Emeka O.", "They answered me at night and sorted my order. Very reliable.", 5]] as const).map(([n, t, s]) => (
+          <figure className="st-quote" key={n}><Stars n={s} /><blockquote>{t}</blockquote><figcaption><span className="st-av">{n[0]}</span>{n} · Verified buyer</figcaption></figure>
+        ))}
+      </section>
+    ),
+    order: (
+      <section className="st-sec">
+        <span className="st-kicker">How it works</span>
+        <h3>Order in three steps</h3>
+        <ol className="st-steps">
+          <li><b>1</b><span><strong>Pick what you want</strong>Browse our best sellers and prices.</span></li>
+          <li><b>2</b><span><strong>Message us on WhatsApp</strong>One message with your order and address.</span></li>
+          <li><b>3</b><span><strong>Get it today</strong>{biz.delivery || "Same-day delivery in town."}</span></li>
+        </ol>
+        <button type="button" className={`st-btn wide${tap ? " tap" : ""}`} onClick={order}>Order on WhatsApp</button>
+      </section>
+    ),
+    footer: (
+      <footer className="st-foot">
+        <div className="st-brand"><span className="st-logo">{biz.name[0]}</span><strong>{biz.name}</strong></div>
+        <div className="st-cols">
+          <span><small>Opening hours</small>{biz.hours || "Mon to Sat, 8 am to 7 pm"}</span>
+          <span><small>Delivery</small>{biz.delivery || "Same day in town"}</span>
+        </div>
+        <div className="st-links"><span>Instagram</span><span>WhatsApp</span><span>Call us</span></div>
+        <small className="st-copy">© {biz.name}. All rights reserved. Built with Mafoh.</small>
+      </footer>
+    ),
   };
+  const built = done.length > 0;
   return (
-    <div className="app browser">
+    <div className="app browser" style={{ ["--st-brand" as string]: brand, ["--st-accent" as string]: accent, ["--st-soft" as string]: soft }}>
       <StatusBar />
-      <div className="br-bar"><Chev /><span className="br-url">{seg.title}</span></div>
+      <div className="br-bar">
+        <Chev />
+        <span className="br-url"><svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5z" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>{seg.title}</span>
+        <span className="br-tabs" aria-hidden="true">1</span>
+      </div>
+      {done.length < 5 && built && <div className="br-load" aria-hidden="true"><i style={{ width: `${(done.length / 5) * 100}%` }} /></div>}
       <div className="ph-body br-page">
-        {done.length ? done.map((d, i) => <div key={i} className="br-sec">{S[d]}</div>) : <div className="br-empty">Building your website...</div>}
+        {built && (
+          <nav className="st-nav">
+            <span className="st-brand"><span className="st-logo">{biz.name[0]}</span><strong>{biz.name}</strong></span>
+            <span className="st-burger" aria-hidden="true"><i /><i /><i /></span>
+          </nav>
+        )}
+        {built ? done.map((d, i) => <div key={i} className="br-sec">{S[d]}</div>) : <div className="br-empty"><span className="br-spin" aria-hidden="true" />Building your website...</div>}
         {evs.filter((e): e is E<"bad"> => e.t === "bad").map((e, i) => <div key={i} className="cnote bad" style={{ margin: "6px auto" }}>{e.text}</div>)}
       </div>
     </div>
@@ -172,34 +275,108 @@ function ListApp({ seg, evs }: { seg: Scene; evs: PhoneEvent[] }) {
   );
 }
 
-function MailScreen({ seg, evs, live }: { seg: Scene; evs: PhoneEvent[]; live: boolean }) {
-  const { agentName } = usePhone();
-  const typing = live && evs[evs.length - 1]?.t === "typing";
+/* ------------------------------------------------------------------ mail ------------------------------------------------------------------ */
+
+const AV_COLORS = ["#1A73E8", "#D93025", "#188038", "#E37400", "#9334E6", "#007B83", "#C5221F", "#3949AB"];
+export const avColor = (name: string) => AV_COLORS[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % AV_COLORS.length];
+const MI = {
+  back: "M15 5l-7 7 7 7", archive: "M4 5h16v4H4z M5 9v10h14V9 M10 13h4", trash: "M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13", unread: "M4 6h16v12H4z M4 6l8 7 8-7",
+  more: "M12 5v.01 M12 12v.01 M12 19v.01", reply: "M10 8L5 12l5 4 M5 12h9a5 5 0 0 1 5 5v1", fwd: "M14 8l5 4-5 4 M19 12h-9a5 5 0 0 0-5 5v1", star: "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z",
+  search: "M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12 M20 20l-4.5-4.5", menu: "M4 7h16 M4 12h16 M4 17h16", pen: "M5 19l1-4L16 5l3 3L9 18z M14 7l3 3", clip: "M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7", send: "M4 12l16-8-6 16-3-7z",
+};
+export const MailIcon = ({ d, size = 18 }: { d: keyof typeof MI; size?: number }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d={MI[d]} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+export interface InboxItem { from: string; subject: string; snippet: string; time: string; unread?: boolean; tag?: string; open?: string; me?: boolean }
+
+/** Mail the owner already had, so the inbox looks like a real one. */
+export const inboxFiller = (biz: string): InboxItem[] => [
+  { from: "Dum bank", subject: "Your weekly statement is ready", snippet: "Hello, your statement for last week is ready to view in the app.", time: "Yesterday", tag: "Updates" },
+  { from: "Musa (supplier)", subject: "Invoice for this week's stock", snippet: `Good evening ${biz}, please find attached the invoice for Tuesday's delivery.`, time: "Mon" },
+  { from: "Social media", subject: "You have 6 new followers", snippet: "See who started following your page this week.", time: "Sun", tag: "Social" },
+  { from: "Mafoh", subject: "Your agents' week in numbers", snippet: "Chats answered, orders taken and hours saved, all in one place.", time: "Sat" },
+];
+
+/** Inbox list: search bar, tabs, rows with avatar, sender, subject, snippet and time, and a Compose button. */
+export function InboxScreen({ items, folder = "Primary" }: { items: InboxItem[]; folder?: string }) {
+  const { act } = usePhone();
+  const row = (m: InboxItem, i: number) => {
+    const body = (
+      <>
+        <span className="ib-av" style={{ background: avColor(m.from) }}>{m.from[0]?.toUpperCase()}</span>
+        <span className="ib-t">
+          <span className="ib-l1"><strong>{m.from}</strong><small>{m.time}</small></span>
+          <span className="ib-l2">{m.subject}</span>
+          <span className="ib-l3">{m.snippet}</span>
+        </span>
+        <span className={`ib-star${m.me ? " on" : ""}`}><MailIcon d="star" size={16} /></span>
+      </>
+    );
+    return m.open ? <button type="button" key={i} className={`ib-row${m.unread ? " unread" : ""}`} onClick={() => act(m.open!)}>{body}</button>
+      : <div key={i} className={`ib-row${m.unread ? " unread" : ""}`}>{body}</div>;
+  };
+  return (
+    <div className="app inbox">
+      <StatusBar />
+      <div className="ib-search"><MailIcon d="menu" /><span>Search in mail</span><span className="ib-me">Me</span></div>
+      <div className="ph-body ib-body">
+        <span className="ib-folder">{folder}</span>
+        {items.map(row)}
+      </div>
+      <span className="ib-fab"><MailIcon d="pen" size={16} /> Compose</span>
+    </div>
+  );
+}
+
+function MailScreen({ seg, s, evs, live }: { seg: Scene; s: number; evs: PhoneEvent[]; live: boolean }) {
+  const { agentName, biz, typing: tgt, lowData } = usePhone();
+  const first = evs[0];
+  // A new email first lands in the inbox, the way it does on a real phone; then it opens.
+  if (live && evs.length === 1 && first?.t === "in") {
+    return <InboxScreen items={[{ from: first.who ?? seg.sub ?? "?", subject: seg.title, snippet: first.text, time: "9:41 AM", unread: true }, ...inboxFiller(biz.name)]} />;
+  }
+  const composing = live && evs[evs.length - 1]?.t === "typing";
+  const customer = seg.sub && seg.sub !== "Website enquiry" ? seg.sub : (evs.find((e): e is E<"in"> => e.t === "in")?.who ?? seg.sub ?? "");
+  const mine = biz.name;
   return (
     <div className="app mailx">
       <StatusBar />
-      <div className="mx-head"><Chev /><span>Inbox</span></div>
+      <div className="mx-tool">
+        <Chev />
+        <span className="mx-acts"><MailIcon d="archive" /><MailIcon d="trash" /><MailIcon d="unread" /><MailIcon d="more" /></span>
+      </div>
       <div className="ph-body mx-body">
-        <h3 className="mx-subj">{seg.title}</h3>
+        <div className="mx-subj"><h3>{seg.title}</h3><span className="mx-chip">Inbox</span><span className="mx-star"><MailIcon d="star" /></span></div>
         {evs.map((e, i) => {
           if (e.t === "bad") return <div key={i} className="cnote bad">{e.text}</div>;
           if (e.t !== "in" && e.t !== "out") return null;
           const out = e.t === "out";
+          const who = out ? mine : e.who ?? customer;
+          const active = out && !!tgt && tgt.s === s && tgt.e === i;
           return (
-            <div key={i} className={`mx-card ${e.t}`}>
+            <article key={i} className={`mx-msg${out ? " out" : ""}`}>
               <div className="mx-from">
-                <span className="lx-av" style={{ width: 30, height: 30, fontSize: 12, ...(out ? { background: "#FF5B3A", color: "#fff" } : {}) }}>{(e.who ?? "?")[0]}</span>
-                <span><strong>{e.who ?? ""}</strong><small>{out ? `to ${seg.sub ?? ""} · sent by your agent` : "to me"}</small></span>
+                <span className="ib-av" style={{ background: out ? "#FF5B3A" : avColor(who) }}>{who[0]?.toUpperCase()}</span>
+                <span className="mx-who">
+                  <span className="mx-l1"><strong>{who}</strong><small>{out ? "9:43 AM" : "9:41 AM"}</small></span>
+                  <small>to {out ? customer : "me"} ▾{out && <b className="mx-ai">Sent by {agentName}, your AI agent</b>}</small>
+                </span>
+                <span className="mx-ic"><MailIcon d="reply" /><MailIcon d="more" /></span>
               </div>
-              <p>{e.text}</p>
-            </div>
+              <p><Typed key={active ? "typing" : "shown"} text={e.text} active={active} delay={tgt?.delay ?? 0} dur={tgt?.dur ?? 0} lowData={lowData} /></p>
+            </article>
           );
         })}
-        {typing && (
-          <div className="mx-card out">
-            <div className="mx-from"><span className="lx-av" style={{ width: 30, height: 30, fontSize: 12, background: "#FF5B3A", color: "#fff" }}>{agentName[0]}</span><span><strong>{agentName}</strong><small>writing a reply...</small></span></div>
-            <div className="mb dots" style={{ boxShadow: "none", background: "none", padding: "4px 0" }}><i /><i /><i /></div>
+        {composing && (
+          <div className="mx-compose">
+            <div className="mx-cto"><span>To</span><b>{customer}</b></div>
+            <div className="mx-cbody"><span className="mx-writing">{agentName} is writing your reply</span><i className="mx-caret" /></div>
+            <div className="mx-cbar"><span className="mx-send"><MailIcon d="send" size={14} /> Send</span><MailIcon d="clip" /><span className="mx-fmt">A</span></div>
           </div>
+        )}
+        {!composing && (
+          <div className="mx-btns"><span><MailIcon d="reply" size={16} /> Reply</span><span><MailIcon d="reply" size={16} /> Reply all</span><span><MailIcon d="fwd" size={16} /> Forward</span></div>
         )}
       </div>
     </div>
@@ -320,6 +497,64 @@ function StudioScreen({ seg, s, evs, live }: { seg: Scene; s: number; evs: Phone
       <div className="sd-in">
         <span>{live && last?.t === "prompt" ? last.text.slice(0, 38) + "…" : "Describe what to make"}</span>
         <i><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" /></svg></i>
+      </div>
+    </div>
+  );
+}
+
+const AD_LABEL: Record<E<"adfield">["k"], string> = { goal: "Goal", audience: "Audience", creative: "Ad", budget: "Budget", keywords: "Keywords", search: "Search ad" };
+
+/** Ads Manager: a campaign filled in field by field, the ad preview, tracking and results, the way paid ads tools show them. */
+function AdsScreen({ seg, evs }: { seg: Scene; evs: PhoneEvent[] }) {
+  const { biz } = usePhone();
+  const live = evs.find((e): e is E<"adlive"> => e.t === "adlive");
+  const google = seg.sub === "Google Ads";
+  const status = live || evs.some((e) => e.t === "adstat") ? "Active" : evs.some((e) => e.t === "adtrack") ? "Tracking on" : evs.some((e) => e.t === "note") ? "Waiting for you" : "Draft";
+  return (
+    <div className="app adsx">
+      <div className={`ad-top${google ? " g" : ""}`}>
+        <StatusBar dark />
+        <div className="ad-bar"><Chev light /><span className="ad-name"><strong>{seg.sub ?? "Ads Manager"}</strong><small>{seg.title}</small></span><span className={`ad-st${status === "Active" || status === "Tracking on" ? " on" : ""}`}>{status}</span></div>
+      </div>
+      <div className="ph-body ad-body">
+        {evs.map((e, i) => {
+          if (e.t === "adfield") {
+            if (e.k === "creative") return (
+              <div key={i} className="ad-sec">
+                <span className="ad-lbl">{AD_LABEL[e.k]} preview</span>
+                <div className="ad-prev">
+                  <div className="ad-ph"><span className="ig-av sm">{biz.name[0]}</span><span><strong>{biz.name}</strong><small>Sponsored</small></span></div>
+                  <p>{e.v}</p>
+                  {e.post && <PostTile p={e.post} big />}
+                  <div className="ad-cta"><span>WhatsApp</span><b>Send message</b></div>
+                </div>
+              </div>
+            );
+            if (e.k === "search") {
+              const [head, line] = e.v.split("|");
+              return (
+                <div key={i} className="ad-sec">
+                  <span className="ad-lbl">{AD_LABEL[e.k]} preview</span>
+                  <div className="ad-serp"><small><b>Sponsored</b> · {biz.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.mafoh.site</small><strong>{head}</strong><span>{line}</span></div>
+                </div>
+              );
+            }
+            return <div key={i} className="ad-row"><span className="ad-lbl">{AD_LABEL[e.k]}</span><span className="ad-v">{e.v}</span></div>;
+          }
+          if (e.t === "adtrack") return (
+            <div key={i} className="ad-row ad-trk">
+              <span className={`ad-ic ${e.k}`} aria-hidden="true">{e.k === "ga" ? "GA" : "∞"}</span>
+              <span className="ad-v"><strong>{e.k === "ga" ? "Google Analytics" : "Meta Pixel"}</strong><small>{e.k === "ga" ? "On your website · counting visits and orders" : "On your Order button · matching sales to ads"}</small></span>
+              <span className="ad-ok">Connected</span>
+            </div>
+          );
+          if (e.t === "adstat") return <div key={i} className={`ad-row ad-stat ${e.hl ?? ""}`}><span className="ad-v">{e.label}</span><strong>{e.v}</strong></div>;
+          if (e.t === "adlive") return <div key={i} className="ad-live"><i aria-hidden="true" />{e.text}</div>;
+          if (e.t === "note") return <div key={i} className="cnote">{e.text}</div>;
+          if (e.t === "bad") return <div key={i} className="cnote bad">{e.text}</div>;
+          return null;
+        })}
+        {evs.length === 0 && <div className="br-empty">Opening {seg.sub ?? "Ads Manager"}...</div>}
       </div>
     </div>
   );

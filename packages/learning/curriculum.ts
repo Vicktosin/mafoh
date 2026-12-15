@@ -196,7 +196,7 @@ export const LEVELS: Record<LevelCode, LevelDef> = {
         brief: b("AI for social media content for small businesses.", "8 to 12 min", "AI social media content for small business"),
         q: ["A good post in your voice is...", ["Written the way you really talk to customers", "Full of big words", "Copied from a competitor"], 0] },
       { t: "Marketing B: a week of content", mins: 12, habit: "Check", mission: "L3-06", lab: "sim", sim: "cs", mod: "Marketing",
-        outcome: "Build and test a marketing agent that plans and posts a week of content.", missionLine: "Marketing agent with Studio",
+        outcome: "Build and test a social media agent that plans and posts a week of content.", missionLine: "Social media agent with Studio",
         brief: b("Planning a week of social posts with AI and checking them.", "6 to 10 min", "AI social media content for small business"),
         q: ["Before posting AI content, check...", ["Prices, names and claims", "Only the colours", "Nothing"], 0] },
       { t: "Sales A: a clean price list", mins: 15, habit: "Tell", mission: "L3-07", lab: "prompt", pv: "price", mod: "Sales and prices",

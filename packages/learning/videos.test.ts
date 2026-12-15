@@ -20,7 +20,7 @@ describe("checked video list", () => {
       seen.add(k);
     }
     for (const p of VIDEO_PICKS) if (p.role !== "main") expect(seen.has(`${p.level}:${p.order}:main`)).toBe(true);
-    expect(VIDEO_PICKS.filter((p) => p.role === "main").length).toBe(32); // every lesson with a video: 12 + 12 + 6 in Levels 1-3, plus 2 in Level 4
+    expect(VIDEO_PICKS.filter((p) => p.role === "main").length).toBe(41); // every lesson with a video: 12 + 12 + 6 in Levels 1-3, 9 in career Level 3, plus 2 in Level 4
   });
 });
 

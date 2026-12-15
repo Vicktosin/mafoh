@@ -178,6 +178,14 @@ export const CAREER_QUESTIONS: CareerQuestion[] = [
 export interface CareerAnswers {
   role?: number;
   about?: string;
+  /** Index into INDUSTRIES (packages/career/industries.ts); the list length means "something else". */
+  industry?: number;
+  /** The industry in their words, when it is not on the list. */
+  industryOther?: string;
+  /** What their company does (or, for job seekers, the kind of company they want to join). */
+  companyDo?: string;
+  /** Their typical workday and workflow, from arriving to leaving. */
+  workday?: string;
   tasks?: number[];
   common?: number[];
   tools?: number[];

@@ -20,6 +20,7 @@ export const APPS: PhoneApp[] = [
   { id: "records", name: "Files", bg: G("#3A3C6E", "#15162E"), svg: '<path d="M3.6 7.2a1.6 1.6 0 0 1 1.6-1.6h4.4l1.8 1.8h7.4a1.6 1.6 0 0 1 1.6 1.6v8.6a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z" fill="#FFC53D"/><path d="M3.6 10.2h16.8v7.4a1.6 1.6 0 0 1-1.6 1.6H5.2a1.6 1.6 0 0 1-1.6-1.6z" fill="#FFD866"/><rect x="7" y="12.4" width="7" height="1.4" rx=".7" fill="#B98000"/>' },
   { id: "askai", name: "Ask AI", bg: G("#C9BCFF", "#6C55E0"), svg: '<path d="M5 5.5h14a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-6.2L8.6 20v-3H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2z" fill="#fff"/><path d="M12 7.6l.95 2.25 2.25.95-2.25.95L12 14l-.95-2.25-2.25-.95 2.25-.95z" fill="#6C55E0"/><circle cx="16.4" cy="9" r=".9" fill="#FF8A70"/>' },
   { id: "studio", name: "Studio", bg: "linear-gradient(180deg,#2B2D5E,#0E0F24)", svg: '<path d="M12 3.2l1.7 4.4 4.4 1.7-4.4 1.7L12 15.4l-1.7-4.4L5.9 9.3l4.4-1.7z" fill="#FFC53D"/><path d="M18 13.6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill="#FF8A70"/><path d="M6.2 15l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="#B9A7FF"/>' },
+  { id: "ads", name: "Ads Manager", bg: G("#2F7BF5", "#1747B8"), svg: '<path d="M5 10h4l8-4.5v13L9 14H5z" fill="#fff"/><path d="M8.6 14.2l1.4 5h2.4l-1-4.4" fill="#fff" opacity=".85"/><path d="M19 9.5a3 3 0 0 1 0 5" fill="none" stroke="#FFC53D" stroke-width="1.6" stroke-linecap="round"/>' },
   { id: "mafoh", name: "Mafoh", bg: G("#FF7A5C", "#E8401F"), svg: '<rect x="3.6" y="8.2" width="16.8" height="7.6" rx="3.8" fill="#FFF6EE"/><circle cx="16.3" cy="12" r="2.6" fill="#FF5B3A"/>' },
 ];
 export const DOCK: AppId[] = ["phone", "chats", "social", "web"];
@@ -34,7 +35,7 @@ const N_APPMAP: Record<string, AppId> = {
   Doochat: "chats", Chats: "chats", "Dum bank": "bank", Bank: "bank", "Social media": "social", Social: "social",
   Inbox: "mail", "Yu mail": "mail", Mail: "mail", Web: "web", Browser: "web", Calendar: "calendar", Text: "sms",
   Messages: "sms", "My team": "team", Team: "team", Store: "stock", Stock: "stock", Files: "records", Records: "records",
-  Calls: "phone", Phone: "phone", Mafoh: "mafoh", Studio: "studio", "Ask AI": "askai",
+  Calls: "phone", Phone: "phone", Ads: "ads", "Ads Manager": "ads", Mafoh: "mafoh", Studio: "studio", "Ask AI": "askai",
 };
 export const appKey = (name: string): AppId => N_APPMAP[name] ?? "mafoh";
 
@@ -49,6 +50,7 @@ export function appOf(seg: Scene): ScreenAppId {
     case "browser": return "web";
     case "mail": return "mail";
     case "studio": return "studio";
+    case "ads": return "ads";
     case "lock": return "notifs";
     case "dash": return "mafoh";
     case "list": return LIST_APP[seg.title] ?? "mafoh";

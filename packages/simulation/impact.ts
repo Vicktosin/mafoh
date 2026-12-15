@@ -38,6 +38,11 @@ export function impactData(k: AgentKind, a: AgentConfig, q: number, w: World, se
     N(1, "Social media", `Your post reached ${r(980).toLocaleString("en-NG")} people`); N(2, "Social media", `+${r(64)} new followers`); N(3, "Social media", `${r(9)} new DMs from your posts`); N(4, "Dum bank", `Credit alert: ${naira(it.p * 2)} from a DM order`); N(6, "Social media", `Your offer post is your best this month: ${r(412)} likes`); N(7, "Mafoh", `This week: ${r(5)} posts, ${r(3100).toLocaleString("en-NG")} reached`);
     d.stats = [["People reached", r(3100), ""], ["New followers", r(240), "+"], ["DMs from posts", r(21), ""], ["Sales from social", r(6 * M.avg), "₦"]];
   }
+  if (k === "ads") {
+    N(1, "Ads Manager", `Your ad is live: ${naira(5000)} a day`); N(2, "Doochat", `${r(14)} WhatsApp messages from your Instagram ad`); N(3, "Ads Manager", `Paused the ad costing ${naira(780)} a message. Its money moved to the offer ad`); N(4, "Dum bank", `Credit alert: ${naira(it.p * 2)} from an ad order`); N(5, "Web", `${r(120)} visits from your Google search ad`); N(7, "Mafoh", `This week: ${naira(35000)} spent, ${r(47)} messages, ${r(9)} orders`);
+    d.stats = [["Messages from ads", r(47), ""], ["Orders from ads", r(9), ""], ["Sales from ads", r(9 * M.avg), "₦"], ["Ad spend", 35000, "₦"]];
+    d.chart = [0, 6, 9, 8, 11, 12, 10].map((x) => r(x));
+  }
   if (k === "web") {
     N(1, "Mafoh", "Your website is live"); N(2, "Yu mail", "New enquiry from your website: \"Is delivery available today?\""); N(3, "Web", `${r(48)} people visited your website today`); N(4, "Doochat", "Halima tapped Order on WhatsApp from your website"); N(5, "Yu mail", `${r(6)} new enquiries this week`); N(7, "Mafoh", `This week: ${r(340)} visitors, ${r(15)} enquiries`);
     d.stats = [["Website visitors", r(340), ""], ["Enquiries", r(15), ""], ["Orders from the site", r(5), ""], ["Found on Google", r(62), ""]];

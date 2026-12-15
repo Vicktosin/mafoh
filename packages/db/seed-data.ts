@@ -3,7 +3,7 @@
  * Lessons get a placeholder video and segment until a video is added from the checked list (packages/learning/videos.ts) or in admin;
  * each question stores a timestamp inside its segment (spec 6.1).
  */
-import { count, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { VIDEO_PICKS, toSeconds } from "@mafoh/learning/videos";
 import type { PgliteDatabase } from "drizzle-orm/pglite";
 import * as s from "./schema";
@@ -80,6 +80,24 @@ export async function seedBase(db: DB) {
       id, label: t.label, description: t.desc, risk: t.risk ?? "normal",
       agents: AGENT_ORDER.filter((k) => AGENTS[k].tools.includes(id)),
     })));
+  } else {
+    // Agents added after the first seed (the Ads agent, December 2026) arrive with new code; admin edits are kept.
+    const haveKinds = new Set((await db.select({ kind: s.agentTemplates.kind }).from(s.agentTemplates)).map((t) => t.kind));
+    for (const k of AGENT_ORDER) {
+      if (haveKinds.has(k)) continue;
+      const a = AGENTS[k];
+      await db.insert(s.agentTemplates).values({ kind: k, title: a.title, defaultName: a.defaultName, goal: a.goal, exampleInstructions: a.example, tools: a.tools, triggers: a.triggers, metrics: a.metrics ?? [], tip: a.tip ?? null });
+      await db.insert(s.tasks).values(a.tasks.map((t, i) => ({ agentKind: k, label: t.label, order: i })));
+    }
+    const haveTools = new Set((await db.select({ id: s.tools.id }).from(s.tools)).map((t) => t.id));
+    const newTools = Object.entries(TOOLS).filter(([id]) => !haveTools.has(id));
+    if (newTools.length) await db.insert(s.tools).values(newTools.map(([id, t]) => ({
+      id, label: t.label, description: t.desc, risk: t.risk ?? "normal",
+      agents: AGENT_ORDER.filter((k) => AGENTS[k].tools.includes(id)),
+    })));
+    // The marketing agent became the social media agent when paid ads got their own agent. Only untouched defaults change.
+    await db.update(s.agentTemplates).set({ title: AGENTS.cs.title, goal: AGENTS.cs.goal, exampleInstructions: AGENTS.cs.example })
+      .where(and(eq(s.agentTemplates.kind, "cs"), eq(s.agentTemplates.title, "Marketing agent")));
   }
 
   // Prices: insert any product missing (admin changes to existing prices are kept).

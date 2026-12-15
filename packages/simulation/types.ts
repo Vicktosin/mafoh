@@ -5,7 +5,7 @@
 
 export type AppId =
   | "chats" | "social" | "phone" | "sms" | "mail" | "web" | "calendar" | "bank"
-  | "stock" | "team" | "customers" | "records" | "studio" | "askai" | "mafoh";
+  | "stock" | "team" | "customers" | "records" | "studio" | "askai" | "ads" | "mafoh";
 
 export interface Post {
   type: string;
@@ -50,10 +50,15 @@ export type PhoneEvent =
   | (Base & { t: "gen"; label: string })
   | (Base & { t: "result"; kind: "image" | "video" | "book"; post?: Post; title?: string })
   | (Base & { t: "done"; text: string })
+  /** Ads Manager: a campaign setting filled in (creative carries the ad picture), the ad going live, tracking switched on, a result. */
+  | (Base & { t: "adfield"; k: "goal" | "audience" | "creative" | "budget" | "keywords" | "search"; v: string; post?: Post })
+  | (Base & { t: "adlive"; text: string })
+  | (Base & { t: "adtrack"; k: "ga" | "pixel" })
+  | (Base & { t: "adstat"; label: string; v: string; hl?: "ok" | "bad" })
   | (Base & { t: "stat"; i: number })
   | (Base & { t: "chart" });
 
-export type SceneApp = "chat" | "call" | "feed" | "browser" | "list" | "mail" | "lock" | "dash" | "studio";
+export type SceneApp = "chat" | "call" | "feed" | "browser" | "list" | "mail" | "lock" | "dash" | "studio" | "ads";
 
 export interface Scene {
   app: SceneApp;

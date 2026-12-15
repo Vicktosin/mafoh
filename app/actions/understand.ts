@@ -10,6 +10,7 @@ import { CHECKUP_QUESTIONS, type CheckupAnswers } from "@mafoh/funnel/content";
 import { clampBusiness, inferBusiness } from "@mafoh/funnel/understand";
 import { COMMON_TASKS, ROLES, WORK_TOOLS, CAREER_QUESTIONS, type CareerAnswers } from "@mafoh/career/content";
 import { clampCareer, inferCareer } from "@mafoh/career/understand";
+import { INDUSTRIES } from "@mafoh/career/industries";
 import { hasPool, parseJsonLoose, poolText } from "@mafoh/ai/pool-server";
 
 const T = z.string().max(1200).default("");
@@ -56,12 +57,16 @@ export async function understandBusinessAction(raw: unknown): Promise<{ answers:
 }
 
 export async function understandCareerAction(raw: unknown): Promise<{ answers: CareerAnswers; by: "ai" | "rules" }> {
-  const p = z.object({ about: T, problem: T, ai: Ai }).parse(raw ?? {});
+  const p = z.object({
+    about: T, problem: T, ai: Ai, workday: T, companyDo: z.string().max(600).default(""),
+    industry: z.number().int().min(0).max(INDUSTRIES.length).optional(), industryOther: z.string().max(80).optional(),
+  }).parse(raw ?? {});
   const base = inferCareer(p, p.ai);
+  const industry = p.industry != null ? INDUSTRIES[p.industry]?.label ?? p.industryOther ?? "" : "";
   const want = CAREER_QUESTIONS.find((q) => q.id === "want")!.opts;
   const hours = CAREER_QUESTIONS.find((q) => q.id === "hours")!.opts;
   const system = [
-    "You read how a worker or job seeker describes their work and problems, and pick the closest options. Use the option numbers.",
+    "You read how a worker or job seeker describes their work, industry, typical workday and problems, and pick the closest options. Use the option numbers. Their typical workday shows where their time really goes.",
     `role (one): ${list(ROLES.map((r) => r.label))}`,
     ...ROLES.map((r, i) => `tasks if role=${i} (list of up to 4, core job tasks taking their time): ${list(r.tasks.map((t) => t.label))}`),
     `common (list of up to 3, everyday work eating their time): ${list(COMMON_TASKS.map((t) => t.label))}`,
@@ -70,7 +75,7 @@ export async function understandCareerAction(raw: unknown): Promise<{ answers: C
     `want (one, what they want from AI most): ${list(want)}`,
     'Reply as {"role":0,"tasks":[0],"common":[0],"tools":[0],"hours":1,"want":0}.', SAFE,
   ].join("\n");
-  const j = await ask(system, `<owner>\nWork: ${p.about}\nProblems: ${p.problem}\n</owner>`);
+  const j = await ask(system, `<owner>\nWork: ${p.about}\nIndustry: ${industry}\nWhat the company does: ${p.companyDo}\nTypical workday: ${p.workday}\nProblems: ${p.problem}\n</owner>`);
   if (!j) return { answers: base, by: "rules" };
   const c = clampCareer(j);
   // A different job from the rules' guess needs that job's own task list.

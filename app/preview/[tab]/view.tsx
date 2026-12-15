@@ -13,7 +13,8 @@ import { track } from "@mafoh/engagement/analytics";
 
 const HEAD: Record<string, (n: string) => string> = {
   day: (n) => `This is what ${n} could do for you`,
-  marketing: (n) => `Your page, run by ${n}`,
+  marketing: (n) => `Your social media, run by ${n}`,
+  ads: (n) => `Your ads, run by ${n}`,
   sales: (n) => `Your sales, with ${n}`,
   customers: () => "Your customers, answered",
   operations: () => "Your operations, handled",
@@ -65,6 +66,9 @@ export function PreviewView({ tab }: { tab: string }) {
           agentName={name}
           bizName={bizNameOf(s)}
           bizType={s.answers.type ?? 7}
+          items={world.items.map(({ n, p }) => ({ n, p }))}
+          hours={world.hours}
+          delivery={world.delivery}
           lowData={!!prefs.lowdata}
           traffic={() => trafficNotif(world, name, apps, seed++)}
           aiImages

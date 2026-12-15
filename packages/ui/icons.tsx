@@ -64,6 +64,7 @@ const st = `stroke="${I}" stroke-width="2.5" stroke-linecap="round" stroke-linej
 export const SPOT: Record<string, [string, string]> = {
   Customers: ["var(--sun-soft)", `<path d="M8 9h28a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H20l-8 6v-6H8a4 4 0 0 1-4-4V13a4 4 0 0 1 4-4z" fill="${W}" ${st}/><circle cx="15" cy="20" r="2.2" fill="${C}"/><circle cx="22" cy="20" r="2.2" fill="${C}"/><circle cx="29" cy="20" r="2.2" fill="${C}"/>`],
   Marketing: ["var(--lilac-soft)", `<path d="M7 17h7l17-9v27l-17-9H7z" fill="${C}" ${st}/><path d="M14 26l3 10h5l-2-9" fill="${W}" ${st}/>`],
+  Social: ["var(--sun-soft)", `<rect x="12" y="4" width="20" height="36" rx="5" fill="${W}" ${st}/><path d="M22 28s-6.5-3.8-6.5-8.2c0-2.1 1.6-3.6 3.4-3.6 1.3 0 2.4.7 3.1 1.8.7-1.1 1.8-1.8 3.1-1.8 1.8 0 3.4 1.5 3.4 3.6 0 4.4-6.5 8.2-6.5 8.2z" fill="${C}" ${st}/><path d="M19 35h6" ${st}/>`],
   Sales: ["var(--mint-soft)", `<path d="M6 8h15l17 17-13 13L8 21z" fill="${Y}" ${st}/><circle cx="14" cy="15" r="3" fill="${W}" ${st}/>`],
   Stock: ["var(--sun-soft)", `<path d="M6 14l16-8 16 8v18l-16 8-16-8z" fill="${W}" ${st}/><path d="M6 14l16 8 16-8M22 22v18" fill="none" ${st}/>`],
   Money: ["var(--mint-soft)", `<path d="M10 21v8c0 2.8 5.4 5 12 5s12-2.2 12-5v-8" fill="${Y}" ${st}/><path d="M10 13v8c0 2.8 5.4 5 12 5s12-2.2 12-5v-8" fill="${Y}" ${st}/><ellipse cx="22" cy="13" rx="12" ry="5" fill="${Y}" ${st}/>`],

@@ -18,7 +18,7 @@ export default function CareerLanding() {
         <h1 className="hero" style={{ fontSize: 40 }}>Find out where AI fits in your work.</h1>
         <p className="soft" style={{ fontSize: 17, maxWidth: "46ch" }}>Tell us about your job, or the job you want, in your own words. Get your Career Map, then watch AI agents do your real tasks on a work laptop: email, reports, spreadsheets, meetings and the core work of your job.</p>
         <div className="card stack" style={{ gap: 10 }}>
-          <span className="row nowrap"><Check /><span>2 short pages. Type, or just talk</span></span>
+          <span className="row nowrap"><Check /><span>3 short pages. Type, or just talk</span></span>
           <span className="row nowrap"><Check /><span>For office jobs and for job seekers</span></span>
           <span className="row nowrap"><Check /><span>Free. Your answers stay private</span></span>
         </div>

@@ -83,7 +83,7 @@ export interface Opportunity {
 }
 
 /** The agent that answers each "time" option (the owner's problems), by its index. */
-const AGENT_FOR: AgentKind[] = ["wa", "cs", "sb", "ops", "staff", "fin", "book", "fin", "cs", "ops", "ops", "wa", "comply", "web", "follow", "advisor"];
+const AGENT_FOR: AgentKind[] = ["wa", "cs", "sb", "ops", "staff", "fin", "book", "fin", "ads", "ops", "ops", "wa", "comply", "web", "follow", "advisor"];
 
 export function opportunities(a: CheckupAnswers): Opportunity[] {
   const t = (i: number) => has(a, "time", i);
@@ -95,6 +95,7 @@ export function opportunities(a: CheckupAnswers): Opportunity[] {
   const o: Omit<Opportunity, "impact">[] = [
     { id: "wa", title: "Answer routine customer questions with a reply assistant", s: (v >= 20 ? 3 : 2) + (t(0) ? 2 : 0) + (t(11) ? 1 : 0) + (has(a, "channels", 0) ? 1 : 0) + 0.5, effort: "Low" },
     { id: "cs", title: growth ? "Win new customers with a week of posts in your own voice" : "Make a week of posts in your own voice", s: ((a.posts ?? 0) <= 1 ? 3 : 1) + (t(1) ? 2 : 0) + (t(8) ? 2 : 0), effort: "Low" },
+    { id: "ads", title: "Run Facebook, Instagram and Google ads that bring messages, inside your budget", s: 1.5 + (t(8) ? 3 : 0), effort: "Medium" },
     { id: "sb", title: "Quote prices and take orders from your own price list", s: (a.prices === 0 ? 3 : a.prices === 1 ? 2 : 1) + (t(2) ? 2 : 0), effort: "Medium" },
     { id: "ops", title: "Never run out: watch stock and do the admin", s: 1 + (t(3) ? 3 : 0) + (t(10) ? 2 : 0) + (t(9) ? 1 : 0), effort: "Low" },
     { id: "web", title: "Get a website that takes orders, built for you", s: (has(a, "channels", 4) ? 1 : 4) + (t(13) ? 2 : 0), effort: "Low" },
@@ -107,7 +108,7 @@ export function opportunities(a: CheckupAnswers): Opportunity[] {
   ];
   for (const x of o) {
     if (x.id === want) x.s += 5;
-    // Short of customers: a website and winning back past buyers also bring sales.
+    // Short of customers: ads lead (above); a website and winning back past buyers also bring sales.
     if (growth && (x.id === "web" || x.id === "follow")) x.s += 1.5;
   }
   return o
