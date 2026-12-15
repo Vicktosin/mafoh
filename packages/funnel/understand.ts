@@ -23,21 +23,39 @@ const CHANNEL_RULES: [RegExp, number][] = [
 ];
 
 /** Index in the "time" question, with the words that point to it. */
-const TIME_RULES: [RegExp, number][] = [
+export const TIME_RULES: [RegExp, number][] = [
   [/repl|message|enquir|\bdms?\b|respond|answer/, 0], [/post|content|social|caption/, 1], [/price|invoice|quote/, 2],
   [/stock|inventor|run out|restock/, 3], [/staff|worker|employee|roster/, 4], [/bookkeep|record|account|profit|expens/, 5],
-  [/appoint|booking|schedul|no.?show/, 6], [/owe|debt|credit|chase|unpaid/, 7], [/new customer|find customer|sales are low|few customers|visib/, 8],
+  [/appoint|\bbook(s|ed|ing)?\b|schedul|no.?show|(don'?t|didn'?t|never|not) (show|turn) up/, 6], [/owe|debt|credit|chase|unpaid/, 7],
+  [/(new|more|enough|few|no|not many|lack of|fewer|get(ting)?|find(ing)?|attract(ing)?|reach(ing)?) (new |more )?(customers?|clients?|buyers?)|customers? (are|is) (few|not coming|low)|leads\b|patronage|low sales|sales (are|is|have been) (low|slow|down|poor|bad)|not selling|no sales|visib|awareness|\bmarketing\b|advertis|promot/, 8],
   [/deliver|dispatch|rider/, 9], [/supplier/, 10], [/complain|return|refund|angry/, 11], [/paper|receipt|document/, 12],
   [/website|online store/, 13], [/old customer|come back|repeat|loyal/, 14], [/plan|decid|strategy/, 15],
 ];
+
+/**
+ * The owner's main problem, as an index in the "time" question: the matching rule whose words come first in what
+ * they wrote, so "we don't have enough customers" means finding customers even if replies are mentioned later.
+ */
+export function mainNeed(problem: string): number | null {
+  const p = problem.toLowerCase();
+  let best: { at: number; i: number } | null = null;
+  for (const [re, i] of TIME_RULES) {
+    const m = re.exec(p);
+    if (m && (!best || m.index < best.at)) best = { at: m.index, i };
+  }
+  return best?.i ?? null;
+}
 
 export function inferBusiness(x: BusinessTexts, ai?: number): CheckupAnswers {
   const about = x.about.toLowerCase(), all = `${x.about} ${x.ideal} ${x.problem}`.toLowerCase(), prob = x.problem.toLowerCase();
   const has = (re: RegExp) => re.test(all);
   const type = TYPE_RULES.find(([re]) => re.test(about))?.[1] ?? TYPE_RULES.find(([re]) => re.test(all))?.[1] ?? TYPE_OTHER;
   const channels = CHANNEL_RULES.filter(([re]) => re.test(all)).map(([, i]) => i);
+  // The main problem first, then anything else the problem text mentions; never a guess when nothing matches.
+  const lead = mainNeed(prob);
   let time = TIME_RULES.filter(([re]) => re.test(prob)).map(([, i]) => i);
   if (!time.length) time = TIME_RULES.filter(([re]) => re.test(all)).map(([, i]) => i);
+  if (lead != null) time = [lead, ...time.filter((i) => i !== lead)];
   const num = (re: RegExp) => { const m = all.match(re); return m ? Number(m[1].replace(/,/g, "")) : null; };
   const msgs = num(/(\d[\d,]*)\s*\+?\s*(?:messages|chats|dms|enquiries|customers a day|orders a day)/);
   const volume = msgs != null ? (msgs < 10 ? 0 : msgs < 30 ? 1 : msgs <= 100 ? 2 : 3) : has(/too many messages|all day|can'?t (keep up|reply)|overwhelm/) ? 2 : 1;
@@ -48,7 +66,7 @@ export function inferBusiness(x: BusinessTexts, ai?: number): CheckupAnswers {
   return {
     type, ...(type === TYPE_OTHER ? { typeOther: x.about.trim().split(/[.,\n]/)[0].slice(0, 120) } : {}),
     about: x.about.trim().slice(0, 1200), ideal: x.ideal.trim().slice(0, 1200), problem: x.problem.trim().slice(0, 1200),
-    channels: channels.length ? channels : [0], time: (time.length ? time : [0]).slice(0, 3),
+    channels: channels.length ? channels : [0], time: time.slice(0, 3),
     volume, size, prices, posts, ai: ai ?? 0,
   };
 }

@@ -1,6 +1,7 @@
 /** Business Map and opportunity rules (spec 5.2), ported from the prototype's PARTS and OPPS. Pure functions. */
 import { CHECKUP_QUESTIONS, type CheckupAnswers, GOALS, type GoalId } from "./content";
 import type { AgentKind } from "@mafoh/agents/catalogue";
+import { mainNeed } from "./understand";
 
 /** A Check-up question by id (questions can be added or reordered without breaking the map). */
 const Q = (id: (typeof CHECKUP_QUESTIONS)[number]["id"]) => CHECKUP_QUESTIONS.find((q) => q.id === id)!;
@@ -53,6 +54,9 @@ const KEYWORDS: [RegExp, string][] = [
   [/staff|worker|employee|team/, "People"],
 ];
 
+/** The map part for each "time" option (the owner's problems), by its index. */
+const PART_FOR: string[] = ["Customers", "Marketing", "Sales and prices", "Stock and operations", "People", "Money", "Customers", "Money", "Marketing", "Stock and operations", "Stock and operations", "Customers", "Money", "Sales and prices", "Marketing", "Money"];
+
 export function problemText(a: CheckupAnswers, goal?: GoalId | null): string {
   return (a.problem ?? "").trim() || GOALS.find((g) => g.id === goal)?.label || "Grow my business with AI";
 }
@@ -61,7 +65,10 @@ export function problemText(a: CheckupAnswers, goal?: GoalId | null): string {
 export function buildMap(a: CheckupAnswers, goal?: GoalId | null) {
   const P = mapParts(a).sort((x, y) => y.pct - x.pct);
   const q = problemText(a, goal).toLowerCase();
-  const hit = KEYWORDS.find(([re, k]) => re.test(q) && P.some((p) => p.k === k))?.[1];
+  const need = mainNeed(q);
+  const fromNeed = need != null ? PART_FOR[need] : undefined;
+  const hit = (fromNeed && P.some((p) => p.k === fromNeed) ? fromNeed : undefined)
+    ?? KEYWORDS.find(([re, k]) => re.test(q) && P.some((p) => p.k === k))?.[1];
   const top = P.find((p) => p.k === hit) ?? P[0];
   const parts = [top, ...P.filter((p) => p !== top)];
   return { parts, top, matched: !!hit, problem: problemText(a, goal) };
@@ -75,12 +82,19 @@ export interface Opportunity {
   impact: "High" | "Medium" | "Low";
 }
 
+/** The agent that answers each "time" option (the owner's problems), by its index. */
+const AGENT_FOR: AgentKind[] = ["wa", "cs", "sb", "ops", "staff", "fin", "book", "fin", "cs", "ops", "ops", "wa", "comply", "web", "follow", "advisor"];
+
 export function opportunities(a: CheckupAnswers): Opportunity[] {
   const t = (i: number) => has(a, "time", i);
   const v = volumeN(a), bt = bizType(a);
+  // The problem the owner named comes first: what they wrote outranks guesses from volume and channels.
+  const lead = mainNeed(a.problem ?? "") ?? a.time?.[0] ?? null;
+  const want = lead != null ? AGENT_FOR[lead] : null;
+  const growth = lead === 8;
   const o: Omit<Opportunity, "impact">[] = [
     { id: "wa", title: "Answer routine customer questions with a reply assistant", s: (v >= 20 ? 3 : 2) + (t(0) ? 2 : 0) + (t(11) ? 1 : 0) + (has(a, "channels", 0) ? 1 : 0) + 0.5, effort: "Low" },
-    { id: "cs", title: "Make a week of posts in your own voice", s: ((a.posts ?? 0) <= 1 ? 3 : 1) + (t(1) ? 2 : 0) + (t(8) ? 2 : 0), effort: "Low" },
+    { id: "cs", title: growth ? "Win new customers with a week of posts in your own voice" : "Make a week of posts in your own voice", s: ((a.posts ?? 0) <= 1 ? 3 : 1) + (t(1) ? 2 : 0) + (t(8) ? 2 : 0), effort: "Low" },
     { id: "sb", title: "Quote prices and take orders from your own price list", s: (a.prices === 0 ? 3 : a.prices === 1 ? 2 : 1) + (t(2) ? 2 : 0), effort: "Medium" },
     { id: "ops", title: "Never run out: watch stock and do the admin", s: 1 + (t(3) ? 3 : 0) + (t(10) ? 2 : 0) + (t(9) ? 1 : 0), effort: "Low" },
     { id: "web", title: "Get a website that takes orders, built for you", s: (has(a, "channels", 4) ? 1 : 4) + (t(13) ? 2 : 0), effort: "Low" },
@@ -91,6 +105,11 @@ export function opportunities(a: CheckupAnswers): Opportunity[] {
     { id: "advisor", title: "Weekly advice from your own numbers", s: 2.5 + (t(15) ? 3 : 0), effort: "Low" },
     { id: "comply", title: "Receipts, records and deadlines in order", s: 1.5 + (t(12) ? 3 : 0), effort: "Low" },
   ];
+  for (const x of o) {
+    if (x.id === want) x.s += 5;
+    // Short of customers: a website and winning back past buyers also bring sales.
+    if (growth && (x.id === "web" || x.id === "follow")) x.s += 1.5;
+  }
   return o
     .sort((x, y) => y.s - x.s)
     .map((x) => ({ ...x, impact: x.s >= 5 ? "High" : x.s >= 3 ? "Medium" : "Low" }));
